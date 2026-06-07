@@ -12,7 +12,7 @@ import { MessageInterface, ChatEvent } from "../types/Message";
 import Message from "./Message";
 import ExitRoomButton from "./buttons/ExitRoomButton";
 import { SERVER_URL } from "../config";
-import { useIsMutating } from "@tanstack/react-query";
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import PlayersButton from "./buttons/PlayersButton";
 import Timer from "./Timer";
 
@@ -27,7 +27,12 @@ interface SubmissionRequestBody {
     url: string;
 }
 
-let copyIconTimer: number;
+interface StandaloneProblem {
+    title: string;
+    titleSlug: string;
+}
+
+let copyIconTimer: ReturnType<typeof setTimeout>;
 
 function kebabToTitle(string: string): string {
     return string
@@ -57,7 +62,8 @@ export default function Room({
     let [messages, setMessages] = useState<MessageInterface[]>([]);
     let [hasClickedCopyIcon, setHasClickedCopyIcon] = useState(false);
     let socketRef = useRef<Socket | null>(null);
-    let previousSubmissionUrl = useRef<string | null>(null);
+    let processedSubmissionEventIds = useRef(new Set<string>());
+    const queryClient = useQueryClient();
 
     function handleSubmitMessage(event: React.SyntheticEvent) {
         event.preventDefault();
@@ -93,6 +99,76 @@ export default function Room({
         copyIconTimer = setTimeout(() => {
             setHasClickedCopyIcon(() => false);
         }, 2000);
+    }
+
+    function readStandaloneProblem() {
+        let standaloneProblemString = localStorage.getItem(
+            "leetRoomsStandaloneProblem"
+        );
+        if (!standaloneProblemString) {
+            return;
+        }
+
+        try {
+            let parsedStandaloneProblem: StandaloneProblem = JSON.parse(
+                standaloneProblemString
+            );
+            if (
+                questions.some(
+                    (question) =>
+                        question.titleSlug === parsedStandaloneProblem.titleSlug
+                )
+            ) {
+                syncAcceptedSubmission(parsedStandaloneProblem);
+            }
+        } catch {
+            localStorage.removeItem("leetRoomsStandaloneProblem");
+        }
+    }
+
+    async function syncAcceptedSubmission(problem: StandaloneProblem) {
+        if (!socketRef.current) {
+            return;
+        }
+        let socket = socketRef.current;
+        if (!socket.connected) {
+            socket.once("connect", () => {
+                syncAcceptedSubmission(problem);
+            });
+            return;
+        }
+
+        let submissionUrl = `https://leetcode.com/problems/${problem.titleSlug}/submissions/standalone/`;
+
+        let newAcceptedMessage: MessageInterface = {
+            timestamp: Date.now(),
+            username: username,
+            body: `solved ${problem.title}!`,
+            chatEvent: ChatEvent.Accepted,
+            color: userColor,
+        };
+        socket.emit("chat-message", newAcceptedMessage);
+
+        let submissionRequestBody: SubmissionRequestBody = {
+            submissionStatus: SubmissionStatus.Accepted,
+            questionTitleSlug: problem.titleSlug,
+            url: submissionUrl,
+        };
+        let response = await fetch(`${SERVER_URL}/submissions/`, {
+            credentials: "include",
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(submissionRequestBody),
+        });
+        if (!response.ok) {
+            console.error("Failed to POST submission to server");
+            return;
+        }
+
+        localStorage.removeItem("leetRoomsStandaloneProblem");
+        queryClient.invalidateQueries(["players"]);
     }
 
     useEffect(() => {
@@ -138,11 +214,10 @@ export default function Room({
                 event.origin !== "https://leetcode.com" ||
                 event.data?.extension !== "leetrooms" ||
                 event.data?.button !== "submit" ||
-                !event.data?.event ||
-                (previousSubmissionUrl &&
-                    previousSubmissionUrl.current ===
-                        event.data?.submissionUrl &&
-                    event.data?.event !== "accepted") ||
+                !["submit", "accepted", "verdict"].includes(
+                    event.data?.event
+                ) ||
+                !event.data?.submissionEventId ||
                 (event.data?.currentProblem &&
                     !questions
                         .map((question) => question.titleSlug)
@@ -150,6 +225,27 @@ export default function Room({
             ) {
                 return;
             }
+
+            window.parent.postMessage(
+                {
+                    extension: "leetrooms",
+                    event: "submission-received",
+                    submissionEventId: event.data.submissionEventId,
+                },
+                event.origin
+            );
+
+            if (
+                processedSubmissionEventIds.current.has(
+                    event.data.submissionEventId
+                )
+            ) {
+                return;
+            }
+            processedSubmissionEventIds.current.add(
+                event.data.submissionEventId
+            );
+
             let submissionStatus: SubmissionStatus | undefined;
             switch (event.data.event) {
                 case "submit":
@@ -161,6 +257,21 @@ export default function Room({
                         color: userColor,
                     };
                     socket.emit("chat-message", newSubmissionMessage);
+                    submissionStatus = SubmissionStatus.Attempted;
+                    break;
+                case "verdict":
+                    let verdictMessage: MessageInterface = {
+                        timestamp: Date.now(),
+                        username: username,
+                        body: `got ${
+                            event.data.verdict ?? "a verdict"
+                        } on ${kebabToTitle(event.data.currentProblem)}.`,
+                        chatEvent: ChatEvent.Verdict,
+                        color: userColor,
+                    };
+                    if (event.data?.currentProblem) {
+                        socket.emit("chat-message", verdictMessage);
+                    }
                     submissionStatus = SubmissionStatus.Attempted;
                     break;
                 case "accepted":
@@ -206,7 +317,6 @@ export default function Room({
                 );
                 return;
             }
-            previousSubmissionUrl.current = event.data.submissionUrl;
             let submissionRequestBody: SubmissionRequestBody = {
                 submissionStatus: submissionStatus,
                 questionTitleSlug: event.data.currentProblem,
@@ -222,7 +332,10 @@ export default function Room({
             });
             if (!response.ok) {
                 console.error("Failed to POST submission to server");
+                return;
             }
+
+            queryClient.invalidateQueries(["players"]);
         }
 
         window.addEventListener("message", handleClickSubmitCodeButton);
@@ -231,7 +344,16 @@ export default function Room({
             socket.disconnect();
             window.removeEventListener("message", handleClickSubmitCodeButton);
         };
-    }, [roomId]);
+    }, [roomId, queryClient]);
+
+    useEffect(() => {
+        readStandaloneProblem();
+        window.addEventListener("focus", readStandaloneProblem);
+
+        return () => {
+            window.removeEventListener("focus", readStandaloneProblem);
+        };
+    }, [questions]);
 
     useEffect(() => {
         function autoScrollToLatestMessage() {

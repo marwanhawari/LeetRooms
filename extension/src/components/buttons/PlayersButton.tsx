@@ -49,7 +49,7 @@ function calculateTimeDifference(playerEnteredAt: Date, submittedAt: Date) {
     return timeDifference;
 }
 
-let cancelQueryTimer: number;
+let cancelQueryTimer: ReturnType<typeof setTimeout>;
 
 export default function PlayersButton({
     questions,
@@ -63,7 +63,6 @@ export default function PlayersButton({
     let {
         data: players,
         isFetching,
-        refetch,
     } = useQuery<PlayerWithSubmissions[]>({
         queryKey: ["players"],
         queryFn: async ({ signal }) => {
@@ -81,7 +80,7 @@ export default function PlayersButton({
             return response.json();
         },
         refetchOnWindowFocus: false,
-        enabled: false,
+        enabled: isOpen,
         keepPreviousData: false,
     });
 
@@ -195,7 +194,6 @@ export default function PlayersButton({
     function openModal() {
         clearTimeout(cancelQueryTimer);
         setIsOpen(true);
-        refetch();
     }
 
     return (

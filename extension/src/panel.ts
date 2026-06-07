@@ -1,4 +1,5 @@
-const APP_URL = import.meta.env.VITE_APP_URL;
+const APP_URL =
+    import.meta.env.VITE_APP_URL || "https://app.leetrooms.localhost";
 
 const chevronIcon = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="chevron-icon-svg" width="28" height="28">

@@ -12,6 +12,21 @@ export default function Question({
     difficulty: Difficulty;
 }) {
     let baseUrl = "https://leetcode.com/problems";
+    let isStandaloneApp = window.top === window.self;
+
+    function handleClickProblem() {
+        if (!isStandaloneApp) {
+            return;
+        }
+
+        localStorage.setItem(
+            "leetRoomsStandaloneProblem",
+            JSON.stringify({
+                title,
+                titleSlug,
+            })
+        );
+    }
 
     function getColorFromDifficulty() {
         if (difficulty == Difficulty.Easy.valueOf()) {
@@ -81,7 +96,9 @@ export default function Question({
         <a
             className={`w-fit rounded-[21px] transition-all ${difficultyBackgroundColorLight} ${difficultyBackgroundColor} ${difficultyTextColorLight} ${difficultyTextColor} py-1 px-2.5 text-xs ${difficultyBackgroundColorOnHoverLight} ${difficultyBackgroundColorOnHover} ${difficultyTextColorOnHoverLight} ${difficultyTextColorOnHover} no-underline`}
             href={`${baseUrl}/${titleSlug}`}
-            target="_top"
+            target={isStandaloneApp ? "_blank" : "_top"}
+            rel={isStandaloneApp ? "noreferrer" : undefined}
+            onClick={handleClickProblem}
         >
             {id}. {title}
         </a>

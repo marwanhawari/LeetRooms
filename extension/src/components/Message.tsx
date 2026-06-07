@@ -66,6 +66,21 @@ export default function Message({ message }: { message: MessageInterface }) {
                     </span>
                 </li>
             );
+        case ChatEvent.Verdict:
+            return (
+                <li className="flex flex-row items-start gap-x-1 rounded-md bg-lc-fg-message-light px-2 py-1.5 dark:bg-[hsl(0,0%,20%)]">
+                    <span>
+                        <span>
+                            {`❌`}
+                            &nbsp;
+                        </span>
+                        <span className={`${message.color} ml-1 font-bold`}>
+                            {`${message.username}`}&nbsp;&nbsp;
+                        </span>
+                        <span className="chat-message">{`${message.body}`}</span>
+                    </span>
+                </li>
+            );
         case ChatEvent.Accepted:
             return (
                 <li className="flex flex-row items-start gap-x-1 rounded-md bg-lc-fg-message-light px-2 py-1.5 dark:bg-[hsl(0,0%,20%)]">

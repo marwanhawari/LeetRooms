@@ -37,11 +37,18 @@ import { exitRoomFunction } from "./rooms/rooms.handler";
 import { MessageInterface } from "../types/Message";
 import { httplog, logger } from "../logger";
 const app = express();
+const allowedOrigins = [
+    process.env.CORS_ORIGIN,
+    process.env.APP_URL,
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "https://admin.socket.io",
+].filter(Boolean) as string[];
 
 app.use(helmet());
 app.use(
     cors({
-        origin: process.env.CORS_ORIGIN,
+        origin: allowedOrigins,
         credentials: true,
     })
 );
@@ -314,7 +321,7 @@ const io = new Server(server, {
     serveClient: false,
     transports: ["websocket", "polling"],
     cors: {
-        origin: ["https://admin.socket.io"],
+        origin: allowedOrigins,
         credentials: true,
     },
 });

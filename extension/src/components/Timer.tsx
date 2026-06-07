@@ -28,7 +28,7 @@ export default function Timer({
     }
 
     let [displayTime, setDisplayTime] = useState(getTimeRemaining());
-    let intervalRef = useRef<number>();
+    let intervalRef = useRef<ReturnType<typeof setInterval>>();
 
     const handleVisibilityChange = useCallback(() => {
         if (document.visibilityState === "visible") {

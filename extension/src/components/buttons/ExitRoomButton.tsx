@@ -1,8 +1,4 @@
-import {
-    useIsMutating,
-    useMutation,
-    useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import ExitIcon from "../../icons/ExitIcon";
 import { SERVER_URL } from "../../config";
 
@@ -19,17 +15,20 @@ async function exitRoom() {
 
 export default function ExitRoomButton() {
     const queryClient = useQueryClient();
-    const isLoadingGlobal = useIsMutating();
 
     const { mutate: mutateSessionExitRoom, isLoading } = useMutation({
         mutationFn: exitRoom,
         onSuccess: (data) => {
             queryClient.setQueryData(["session"], data);
+            queryClient.invalidateQueries(["session"]);
+        },
+        onError: (error) => {
+            console.error(error);
         },
     });
 
     async function handleClickExitRoom() {
-        if (isLoadingGlobal) {
+        if (isLoading) {
             return;
         }
         mutateSessionExitRoom();
@@ -40,7 +39,7 @@ export default function ExitRoomButton() {
             id="exit-button"
             onClick={handleClickExitRoom}
             className={`rounded-lg bg-lc-fg-light p-2 text-gray-400 transition-all hover:bg-lc-hd-bg-light hover:text-lc-hd-fg-light dark:bg-lc-fg dark:hover:bg-lc-hd-bg dark:hover:text-lc-hd-fg ${
-                isLoadingGlobal && "cursor-default"
+                isLoading && "cursor-default"
             }`}
         >
             <div className="flex flex-row items-center gap-x-2">

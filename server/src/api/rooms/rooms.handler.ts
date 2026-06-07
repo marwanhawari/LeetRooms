@@ -10,7 +10,8 @@ import {
     deleteUserRoomSession,
 } from "../app";
 import { MessageInterface, ChatEvent } from "../../types/Message";
-import { RoomSession } from "../../types/Session";
+import { RoomSession, SessionResponse } from "../../types/Session";
+import { logger } from "../../logger";
 import {
     QuestionFilterKind,
     RoomDifficulty,
@@ -304,12 +305,20 @@ export async function joinRoomById(
 
 export async function exitRoom(
     req: Request,
-    res: Response,
+    res: Response<SessionResponse>,
     next: NextFunction
 ) {
     try {
         await exitRoomFunction(req);
-        return res.redirect("../sessions");
+        if (!req.user) {
+            throw new Error("Request authenticated, but user session not found");
+        }
+        return res.json({
+            username: req.user.username,
+            provider: req.user.provider,
+            picture: req.user.picture,
+            updatedAt: req.user.updatedAt,
+        });
     } catch (error) {
         next(error);
     }
@@ -346,35 +355,32 @@ export async function exitRoomFunction(req: Request) {
             );
         }
 
-        let room = await getUserRoomSession(req.session.passport.user.id);
-
-        if (!room) {
-            throw new Error("Request authenticated but room session not found");
-        }
-
-        let roomId = room.roomId;
-
-        // Need to do this check here otherwise you can get multiple "...left the room" messages
         let user = await prisma.user.findUnique({
             where: {
                 id: req.session.passport.user.id,
             },
         });
-        if (!user?.roomId) {
-            throw new Error(
-                "User is already not in a room - possible race condition"
-            );
+        let room = await getUserRoomSession(req.session.passport.user.id);
+        let roomId = room?.roomId || user?.roomId;
+
+        if (!roomId) {
+            await deleteUserRoomSession(req.session.passport.user.id);
+            io.to(req.sessionID).disconnectSockets();
+            req.session.save();
+            return;
         }
 
         // Update the user table with the roomId
-        await prisma.user.update({
-            data: {
-                roomId: null,
-            },
-            where: {
-                id: req.session.passport.user.id,
-            },
-        });
+        if (user?.roomId) {
+            await prisma.user.update({
+                data: {
+                    roomId: null,
+                },
+                where: {
+                    id: req.session.passport.user.id,
+                },
+            });
+        }
 
         let currentUsers = await prisma.user.findMany({
             where: {
@@ -382,21 +388,36 @@ export async function exitRoomFunction(req: Request) {
             },
         });
 
-        // If there are no users left in the room, then delete the room from the db
+        // If there are no users left in the room, try to delete it from the db.
+        // Cleanup should not prevent the current user from leaving the room.
         if (currentUsers.length == 0) {
-            await prisma.roomQuestion.deleteMany({
-                where: {
-                    roomId: roomId,
-                },
-            });
-            await prisma.room.delete({
-                where: {
-                    id: roomId,
-                },
-            });
+            try {
+                await prisma.submission.deleteMany({
+                    where: {
+                        roomId: roomId,
+                    },
+                });
+                await prisma.roomUser.deleteMany({
+                    where: {
+                        roomId: roomId,
+                    },
+                });
+                await prisma.roomQuestion.deleteMany({
+                    where: {
+                        roomId: roomId,
+                    },
+                });
+                await prisma.room.delete({
+                    where: {
+                        id: roomId,
+                    },
+                });
+            } catch (error) {
+                logger.warn({ error, roomId }, "Failed to delete empty room");
+            }
         }
 
-        let userColor = room.userColor;
+        let userColor = room?.userColor || generateRandomUserColor();
         let exitMessage: MessageInterface = {
             timestamp: Date.now(),
             username: req.session.passport.user.username,
@@ -404,7 +425,7 @@ export async function exitRoomFunction(req: Request) {
             chatEvent: ChatEvent.Leave,
             color: userColor,
         };
-        io.to(room.roomId).emit("chat-message", exitMessage);
+        io.to(roomId).emit("chat-message", exitMessage);
 
         // Update the session
         await deleteUserRoomSession(req.session.passport.user.id);

@@ -4,7 +4,8 @@ import googleIcon from "./assets/google.png";
 import discordIcon from "./assets/discord.svg";
 import twitchIcon from "./assets/twitch.svg";
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const SERVER_URL =
+    import.meta.env.VITE_SERVER_URL || "https://api.leetrooms.localhost";
 
 const authProviders: AuthProvider[] = [
     {

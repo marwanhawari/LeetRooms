@@ -67,9 +67,8 @@ export async function createSubmission(
                     },
                 },
             });
-            if (existingSubmission?.status == SubmissionStatus.Accepted) {
-                return res.json(200);
-            }
+            let wasAlreadyAccepted =
+                existingSubmission?.status === SubmissionStatus.Accepted;
 
             await prisma.submission.upsert({
                 where: {
@@ -132,7 +131,11 @@ export async function createSubmission(
                 lastAcceptedSubmission
             );
 
-            if (allAccepted && completedTimeString) {
+            if (
+                !wasAlreadyAccepted &&
+                allAccepted &&
+                completedTimeString
+            ) {
                 sendCompletedRoomMessage(
                     req.session.passport.user.username,
                     room,
