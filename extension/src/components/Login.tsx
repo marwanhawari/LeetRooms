@@ -4,7 +4,7 @@ import CookiesWarning from "./CookiesWarning";
 import { SERVER_URL, authProviders } from "../config";
 import SignInButton from "./buttons/SignInButton";
 import { SessionResponse } from "../types/Session";
-import LeetRoomsIcon from "../assets/LeetRoomsIcon.png";
+import TipsLogo from "../assets/TipsLogo.svg";
 import Spinner from "./Spinner";
 
 async function fetchSession() {
@@ -50,13 +50,16 @@ export default function Login() {
                     target="_blank"
                 >
                     <img
-                        className="mb-2 mt-32 h-24 w-24"
-                        src={LeetRoomsIcon}
-                        alt="LeetRooms icon"
+                        className="mb-3 mt-32 h-24 w-48 object-contain"
+                        src={TipsLogo}
+                        alt="tips logo"
                     />
                 </a>
-                <div className="text-xl font-semibold text-lc-text-light dark:text-white">
-                    LeetRooms
+                <div className="text-xl font-semibold text-[#3A5BEF] dark:text-[#8EA2FF]">
+                    tips
+                </div>
+                <div className="mt-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+                    multiplayer problem-solving tips
                 </div>
                 <div className="mt-10 flex flex-col items-center justify-center gap-y-3">
                     {authProviders.map((authProvider) => {

@@ -55,7 +55,7 @@ h2 {
 }
 
 #leetcode-link {
-    background-color: #2ecc71;
+    background-color: #3a5bef;
     color: white;
     padding: 0.8rem;
     border-radius: 0.5rem;
@@ -101,11 +101,11 @@ h2 {
 }
 
 input:checked + .slider {
-    background-color: #2ecc71;
+    background-color: #3a5bef;
 }
 
 input:focus + .slider {
-    background-color: #2ecc71;
+    background-color: #3a5bef;
 }
 
 input:checked + .slider:before {
@@ -123,6 +123,6 @@ input:checked + .slider:before {
 }
 
 #leetrooms-icon {
-    width: 1.75rem;
+    width: 3.75rem;
     height: auto;
 }

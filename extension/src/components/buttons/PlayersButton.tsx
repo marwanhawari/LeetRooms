@@ -199,12 +199,12 @@ export default function PlayersButton({
     return (
         <>
             <div
-                className="flex cursor-pointer flex-col items-center rounded-lg bg-lc-fg-light px-3 py-[10px] transition-all hover:bg-lc-fg-hover-light dark:bg-lc-fg dark:hover:bg-lc-fg-hover"
+                className="flex cursor-pointer flex-col items-center rounded-lg bg-[#3A5BEF] px-3 py-[10px] text-white shadow-sm transition-all hover:bg-[#2949D8] dark:bg-[#3A5BEF] dark:hover:bg-[#5B75FF]"
                 onClick={openModal}
             >
                 <div className="flex flex-row items-baseline gap-2">
                     <GraphIcon />
-                    <div>Scoreboard</div>
+                    <div>Tips Board</div>
                 </div>
             </div>
 
@@ -243,17 +243,16 @@ export default function PlayersButton({
                                         <Spinner />
                                     ) : (
                                         <div className="flex w-full flex-col">
-                                            <div className="flex items-center justify-between border-b-[0.5px] border-gray-300 px-5 py-3 dark:border-gray-500">
+                                            <div className="flex items-center justify-between border-b-[0.5px] border-[#3A5BEF]/20 px-5 py-3 dark:border-[#8EA2FF]/20">
                                                 <div className="flex flex-col gap-y-[2px]">
                                                     <Dialog.Title
                                                         as="h3"
-                                                        className="text-lg font-medium leading-6 text-lc-text-light dark:text-white"
+                                                        className="text-lg font-semibold leading-6 text-[#3A5BEF] dark:text-[#8EA2FF]"
                                                     >
-                                                        Scoreboard
+                                                        Tips Board
                                                     </Dialog.Title>
                                                     <div className="text-xs text-gray-400">
-                                                        {numberOfPlayersOnline}{" "}
-                                                        online
+                                                        {numberOfPlayersOnline} online · hints, tries, solves
                                                     </div>
                                                 </div>
                                                 <button onClick={closeModal}>
@@ -288,19 +287,31 @@ function Scoreboard({
         <div className="mb-3 mt-3 flex flex-col overflow-auto text-sm font-medium text-lc-text-light dark:text-white">
             {players
                 ? players.map((player) => {
+                      const solvedCount = player.submissions.filter(
+                          (submission) =>
+                              submission.status === SubmissionStatus.Accepted
+                      ).length;
+                      const triedCount = player.submissions.filter(
+                          (submission) => submission.status
+                      ).length;
                       return (
                           <div
-                              className="flex flex-row gap-3 px-5 py-2 odd:bg-[hsl(0,0%,85%)] odd:bg-opacity-[45%] dark:odd:bg-lc-bg dark:odd:bg-opacity-[45%]"
+                              className="flex flex-row items-center gap-3 px-5 py-2 odd:bg-[#3A5BEF]/[8%] dark:odd:bg-[#3A5BEF]/[16%]"
                               key={player.id}
                           >
-                              <div
-                                  className={`w-28 truncate ${
-                                      player.roomId === roomId
-                                          ? ""
-                                          : "text-[hsl(0,0%,15%,37%)] dark:text-[hsl(0,0%,100%,30%)]"
-                                  }`}
-                              >
-                                  {player.username}
+                              <div className="flex w-32 flex-col">
+                                  <div
+                                      className={`truncate ${
+                                          player.roomId === roomId
+                                              ? ""
+                                              : "text-[hsl(0,0%,15%,37%)] dark:text-[hsl(0,0%,100%,30%)]"
+                                      }`}
+                                  >
+                                      {player.username}
+                                  </div>
+                                  <div className="text-[10px] font-semibold uppercase text-[#3A5BEF] dark:text-[#8EA2FF]">
+                                      {solvedCount} tips · {triedCount} tries
+                                  </div>
                               </div>
                               <Scores
                                   playerEnteredAt={player.updatedAt}

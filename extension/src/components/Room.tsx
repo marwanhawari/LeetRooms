@@ -15,6 +15,7 @@ import { SERVER_URL } from "../config";
 import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import PlayersButton from "./buttons/PlayersButton";
 import Timer from "./Timer";
+import TipsLogo from "../assets/TipsLogo.svg";
 
 interface RoomMessagesLocalStorage {
     roomId: string;
@@ -143,7 +144,7 @@ export default function Room({
         let newAcceptedMessage: MessageInterface = {
             timestamp: Date.now(),
             username: username,
-            body: `solved ${problem.title}!`,
+            body: `shared a winning tip for ${problem.title}!`,
             chatEvent: ChatEvent.Accepted,
             color: userColor,
         };
@@ -252,7 +253,7 @@ export default function Room({
                     let newSubmissionMessage: MessageInterface = {
                         timestamp: Date.now(),
                         username: username,
-                        body: "submitted.",
+                        body: "sent a solution tip.",
                         chatEvent: ChatEvent.Submit,
                         color: userColor,
                     };
@@ -263,7 +264,7 @@ export default function Room({
                     let verdictMessage: MessageInterface = {
                         timestamp: Date.now(),
                         username: username,
-                        body: `got ${
+                        body: `needs another tip: ${
                             event.data.verdict ?? "a verdict"
                         } on ${kebabToTitle(event.data.currentProblem)}.`,
                         chatEvent: ChatEvent.Verdict,
@@ -278,7 +279,7 @@ export default function Room({
                     let newAcceptedMessage: MessageInterface = {
                         timestamp: Date.now(),
                         username: username,
-                        body: `solved ${kebabToTitle(
+                        body: `shared a winning tip for ${kebabToTitle(
                             event.data.currentProblem
                         )}!`,
                         chatEvent: ChatEvent.Accepted,
@@ -378,7 +379,16 @@ export default function Room({
                     id="first-line"
                 >
                     <div className="flex flex-col gap-y-1 text-gray-400">
-                        <div className="text-xs font-medium">Room code:</div>
+                        <div className="flex items-center gap-2">
+                            <img
+                                src={TipsLogo}
+                                alt="tips logo"
+                                className="h-5 w-12 object-contain"
+                            />
+                            <div className="text-xs font-medium">
+                                Room code:
+                            </div>
+                        </div>
 
                         <div
                             className="flex flex-row items-center gap-x-2 rounded-lg bg-lc-fg-light py-[6px] pl-3 pr-2 text-xl font-medium dark:bg-lc-fg"

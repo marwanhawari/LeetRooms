@@ -230,7 +230,7 @@ async function main() {
 
             const warningText = document.createElement("div");
             warningText.textContent =
-                "LeetRooms is not compatible with the old LeetCode UI. Please switch to the new UI to use LeetRooms.";
+                "tips is not compatible with the old LeetCode UI. Please switch to the new UI to use tips.";
             warningText.style.flexGrow = "1";
             warningText.style.paddingLeft = "96px";
             newUIWarningBanner.appendChild(warningText);

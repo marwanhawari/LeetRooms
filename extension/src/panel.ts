@@ -39,7 +39,7 @@ async function main() {
 
     const openPanelTabText = document.createElement("div");
     openPanelTabText.id = "leetrooms-open-panel-tab-text";
-    openPanelTabText.innerHTML = "LeetRooms&nbsp;&nbsp;&nbsp;⚔️";
+    openPanelTabText.innerHTML = "tips&nbsp;&nbsp;&nbsp;💬";
 
     panelTab.addEventListener("click", () => {
         setToggleState(false);
