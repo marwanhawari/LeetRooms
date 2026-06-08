@@ -22,19 +22,36 @@ const colorChoices = [
 ];
 
 function TipsCharacter({ mood }: { mood: "smile" | "sad" | "neutral" }) {
+    const mouth =
+        mood === "smile"
+            ? "M11 18.2c1.35 1.6 3.45 2.35 5.85 2.35s4.5-.75 5.85-2.35"
+            : mood === "sad"
+            ? "M11 20.55c1.35-1.6 3.45-2.35 5.85-2.35s4.5.75 5.85 2.35"
+            : "M12.2 19.15h9.3";
+
     return (
-        <span className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#3A5BEF] align-middle shadow-sm">
-            <span className="absolute bottom-[-3px] left-[5px] h-0 w-0 border-l-[5px] border-r-[1px] border-t-[6px] border-l-transparent border-r-transparent border-t-[#3A5BEF]" />
-            <span className="absolute left-[6px] top-[10px] h-1.5 w-1.5 rounded-full bg-white" />
-            <span className="absolute right-[6px] top-[10px] h-1.5 w-1.5 rounded-full bg-white" />
-            {mood === "smile" ? (
-                <span className="absolute left-[10px] top-[13px] h-[5px] w-[7px] rounded-b-full border-b-2 border-white" />
-            ) : mood === "sad" ? (
-                <span className="absolute left-[10px] top-[15px] h-[5px] w-[7px] rounded-t-full border-t-2 border-white" />
-            ) : (
-                <span className="absolute left-[10px] top-[14px] h-[2px] w-[7px] rounded-full bg-white" />
-            )}
-        </span>
+        <svg
+            className="mt-0.5 h-7 w-7 shrink-0 drop-shadow-sm"
+            viewBox="0 0 32 32"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+        >
+            <path
+                d="M16.7 3.4C9.9 3.4 4.8 8.08 4.8 14.14v12.04l5.78-3.38c1.76.93 3.86 1.43 6.12 1.43 6.77 0 11.9-4.67 11.9-10.62S23.47 3.4 16.7 3.4Z"
+                fill="#3A5BEF"
+                fillRule="evenodd"
+                clipRule="evenodd"
+            />
+            <circle cx="11.55" cy="14.2" r="1.95" fill="white" />
+            <circle cx="21.85" cy="14.2" r="1.95" fill="white" />
+            <path
+                d={mouth}
+                stroke="white"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                fill="none"
+            />
+        </svg>
     );
 }
 
