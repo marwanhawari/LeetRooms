@@ -4,8 +4,14 @@ import googleIcon from "./assets/google.png";
 import discordIcon from "./assets/discord.svg";
 import twitchIcon from "./assets/twitch.svg";
 
-const SERVER_URL =
-    import.meta.env.VITE_SERVER_URL || "https://api.leetrooms.localhost";
+function resolveEnvUrl(value: string | undefined, fallback: string) {
+    return value && !value.includes("${") ? value : fallback;
+}
+
+const SERVER_URL = resolveEnvUrl(
+    import.meta.env.VITE_SERVER_URL,
+    "https://api.leetrooms.localhost"
+);
 
 const authProviders: AuthProvider[] = [
     {
