@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres
+    image: postgres:17-alpine
     restart: always
     environment:
       POSTGRES_USER: ${DATABASE_USER}
