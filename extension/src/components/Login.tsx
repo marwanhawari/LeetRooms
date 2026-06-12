@@ -44,17 +44,11 @@ export default function Login() {
     } else {
         return (
             <div className="flex h-screen flex-col items-center bg-lc-bg-light p-2 text-sm dark:bg-lc-bg">
-                <a
-                    href="https://github.com/marwanhawari/LeetRooms"
-                    rel="noopener noreferrer"
-                    target="_blank"
-                >
-                    <img
-                        className="mb-3 mt-32 h-24 w-48 object-contain"
-                        src={TipsLogo}
-                        alt="TIPS logo"
-                    />
-                </a>
+                <img
+                    className="mb-3 mt-32 h-24 w-48 object-contain"
+                    src={TipsLogo}
+                    alt="TIPS logo"
+                />
                 <div className="text-xl font-semibold text-[#3A5BEF] dark:text-[#8EA2FF]">
                     TIPS
                 </div>
