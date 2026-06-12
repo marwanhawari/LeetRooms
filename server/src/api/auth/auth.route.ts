@@ -23,7 +23,7 @@ router.get(
         successRedirect: SUCCESS_REDIRECT_URL,
     })
 );
-router.get("/discord", passport.authenticate("discord", { prompt: "none" }));
+router.get("/discord", passport.authenticate("discord"));
 router.get(
     "/discord/callback",
     passport.authenticate("discord", {

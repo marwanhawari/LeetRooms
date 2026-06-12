@@ -4,7 +4,7 @@ import CookiesWarning from "./CookiesWarning";
 import { SERVER_URL, authProviders } from "../config";
 import SignInButton from "./buttons/SignInButton";
 import { SessionResponse } from "../types/Session";
-import LeetRoomsIcon from "../assets/LeetRoomsIcon.png";
+import TipsLogo from "../assets/TipsLogo.svg";
 import Spinner from "./Spinner";
 
 async function fetchSession() {
@@ -44,19 +44,16 @@ export default function Login() {
     } else {
         return (
             <div className="flex h-screen flex-col items-center bg-lc-bg-light p-2 text-sm dark:bg-lc-bg">
-                <a
-                    href="https://github.com/marwanhawari/LeetRooms"
-                    rel="noopener noreferrer"
-                    target="_blank"
-                >
-                    <img
-                        className="mb-2 mt-32 h-24 w-24"
-                        src={LeetRoomsIcon}
-                        alt="LeetRooms icon"
-                    />
-                </a>
-                <div className="text-xl font-semibold text-lc-text-light dark:text-white">
-                    LeetRooms
+                <img
+                    className="mb-3 mt-32 h-24 w-48 object-contain"
+                    src={TipsLogo}
+                    alt="TIPS logo"
+                />
+                <div className="text-xl font-semibold text-[#3A5BEF] dark:text-[#8EA2FF]">
+                    TIPS
+                </div>
+                <div className="mt-1 text-xs font-medium text-gray-500 dark:text-gray-400">
+                    multiplayer problem-solving TIPS
                 </div>
                 <div className="mt-10 flex flex-col items-center justify-center gap-y-3">
                     {authProviders.map((authProvider) => {

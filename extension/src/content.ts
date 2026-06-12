@@ -1,4 +1,11 @@
-const APP_URL = import.meta.env.VITE_APP_URL;
+function resolveEnvUrl(value: string | undefined, fallback: string) {
+    return value && !value.includes("${") ? value : fallback;
+}
+
+const APP_URL = resolveEnvUrl(
+    import.meta.env.VITE_APP_URL,
+    "https://contest.techinterviewprep.support"
+);
 
 const XIconSVG = `
 <svg xmlns="http://www.w3.org/2000/svg" class="xicon-svg" viewBox="0 0 24 24" width="18" height="18">
@@ -19,6 +26,19 @@ const openHandlebarSVG = `<svg class="handlebar-svg" id="open-handlebar-svg" xml
 
 async function main() {
     let previousSubmissionId = "";
+    let lastSubmitEventAt = 0;
+    let activeSubmitVerdictTimer: ReturnType<typeof setInterval> | undefined;
+    let pendingSubmissionEvents = new Map<string, ReturnType<typeof setInterval>>();
+    let activeSubmissionAttempt:
+        | {
+              titleSlug: string;
+              submittedAt: number;
+              attemptId: string;
+              initialResultText?: string;
+              submissionId?: string;
+              finalMessageSent: boolean;
+          }
+        | undefined;
     const reactRoot = document.createElement("iframe");
 
     reactRoot.src = APP_URL;
@@ -216,7 +236,7 @@ async function main() {
 
             const warningText = document.createElement("div");
             warningText.textContent =
-                "LeetRooms is not compatible with the old LeetCode UI. Please switch to the new UI to use LeetRooms.";
+                "TIPS is not compatible with the old LeetCode UI. Please switch to the new UI to use TIPS.";
             warningText.style.flexGrow = "1";
             warningText.style.paddingLeft = "96px";
             newUIWarningBanner.appendChild(warningText);
@@ -240,7 +260,6 @@ async function main() {
             oldUIElement.prepend(newUIWarningBanner);
             return;
         });
-        return;
     }
 
     const mainContentContainer = await waitForElement(["#qd-content"]);
@@ -248,53 +267,133 @@ async function main() {
     mainContentContainer.insertAdjacentElement("afterend", reactRoot);
     mainContentContainer.insertAdjacentElement("afterend", handlebar);
 
-    let submissionButtonTimer: number;
-    async function handleClickSubmitCodeButton(submissionId: string) {
-        clearInterval(submissionButtonTimer);
-        let currentQuestionTitleSlug = getCurrentQuestionTitleSlug();
-        if (!reactRoot.contentWindow || !currentQuestionTitleSlug) {
+    type LeetRoomsSubmissionEvent = {
+        extension: "leetrooms";
+        button: "submit";
+        event: "submit" | "accepted" | "verdict";
+        currentProblem: string;
+        submissionUrl: string;
+        submissionEventId: string;
+        verdict?: string;
+    };
+
+    function postSubmissionEvent(
+        event: Omit<
+            LeetRoomsSubmissionEvent,
+            "extension" | "button" | "submissionEventId"
+        > & { submissionEventId?: string }
+    ) {
+        if (!reactRoot.contentWindow) {
             return;
         }
-        let submissionUrl = constructSubmissionUrl(
+
+        const { submissionEventId: customSubmissionEventId, ...eventBody } =
+            event;
+        const submissionEventId =
+            customSubmissionEventId ??
+            [
+                eventBody.event,
+                eventBody.currentProblem,
+                eventBody.submissionUrl,
+            ].join(":");
+
+        if (pendingSubmissionEvents.has(submissionEventId)) {
+            return;
+        }
+
+        const message: LeetRoomsSubmissionEvent = {
+            extension: "leetrooms",
+            button: "submit",
+            submissionEventId,
+            ...eventBody,
+        };
+
+        let attempts = 0;
+        const send = () => {
+            if (!reactRoot.contentWindow || attempts >= 20) {
+                clearPendingSubmissionEvent(submissionEventId);
+                return;
+            }
+
+            attempts += 1;
+            reactRoot.contentWindow.postMessage(message, APP_URL);
+        };
+
+        send();
+        pendingSubmissionEvents.set(submissionEventId, setInterval(send, 500));
+    }
+
+    function clearPendingSubmissionEvent(submissionEventId: string) {
+        const timer = pendingSubmissionEvents.get(submissionEventId);
+        if (!timer) {
+            return;
+        }
+
+        clearInterval(timer);
+        pendingSubmissionEvents.delete(submissionEventId);
+    }
+
+    window.addEventListener("message", (event) => {
+        if (
+            event.origin !== APP_URL ||
+            event.data?.extension !== "leetrooms" ||
+            event.data?.event !== "submission-received" ||
+            !event.data?.submissionEventId
+        ) {
+            return;
+        }
+
+        clearPendingSubmissionEvent(event.data.submissionEventId);
+    });
+
+    let submissionButtonTimer: ReturnType<typeof setInterval>;
+    async function handleClickSubmitCodeButton(submissionId: string) {
+        clearInterval(submissionButtonTimer);
+        const currentQuestionTitleSlug = getCurrentQuestionTitleSlug();
+        if (
+            !reactRoot.contentWindow ||
+            !currentQuestionTitleSlug ||
+            !isActiveSubmissionFor(currentQuestionTitleSlug)
+        ) {
+            return;
+        }
+        const submissionUrl = constructSubmissionUrl(
             currentQuestionTitleSlug,
             submissionId
         );
-        reactRoot.contentWindow.postMessage(
-            {
-                extension: "leetrooms",
-                button: "submit",
-                event: "submit",
-                currentProblem: currentQuestionTitleSlug,
-                submissionUrl: submissionUrl,
-            },
-            APP_URL
-        );
+
+        if (
+            activeSubmissionAttempt?.submissionId &&
+            activeSubmissionAttempt.submissionId !== submissionId
+        ) {
+            return;
+        }
+
+        activeSubmissionAttempt = {
+            ...activeSubmissionAttempt!,
+            submissionId,
+        };
 
         const startTime = Date.now();
         const timeout = 20_000;
-        submissionButtonTimer = setInterval(() => {
-            const element = document.querySelector(
-                "[data-e2e-locator='submission-result']"
-            );
-            if (element?.innerHTML === "Accepted") {
+        submissionButtonTimer = setInterval(async () => {
+            const verdict =
+                (await getSubmissionVerdict(submissionId)) ??
+                findVerdictOnCurrentSubmissionPage(
+                    currentQuestionTitleSlug,
+                    submissionId
+                );
+            if (verdict) {
                 clearInterval(submissionButtonTimer);
-                if (!reactRoot.contentWindow || !currentQuestionTitleSlug) {
-                    return;
-                }
-                reactRoot.contentWindow.postMessage(
-                    {
-                        extension: "leetrooms",
-                        button: "submit",
-                        event: "accepted",
-                        currentProblem: currentQuestionTitleSlug,
-                        submissionUrl: submissionUrl,
-                    },
-                    APP_URL
+                postFinalSubmissionVerdict(
+                    currentQuestionTitleSlug,
+                    submissionUrl,
+                    verdict
                 );
             } else if (Date.now() - startTime > timeout) {
                 clearInterval(submissionButtonTimer);
             }
-        }, 100);
+        }, 500);
     }
 
     chrome.storage.onChanged.addListener((changes, namespace) => {
@@ -330,16 +429,354 @@ async function main() {
     });
 
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (message.submissionId && message.verdict) {
+            handleSubmissionVerdict(message.submissionId, message.verdict);
+            return;
+        }
+
         if (previousSubmissionId == message.submissionId) {
             return;
         }
         previousSubmissionId = message.submissionId;
         handleClickSubmitCodeButton(message.submissionId);
     });
+
+    function handleSubmissionVerdict(submissionId: string, verdict: string) {
+        const currentQuestionTitleSlug = getCurrentQuestionTitleSlug();
+        if (
+            !currentQuestionTitleSlug ||
+            !isActiveSubmissionFor(currentQuestionTitleSlug) ||
+            activeSubmissionAttempt?.submissionId !== submissionId
+        ) {
+            return;
+        }
+
+        clearInterval(submissionButtonTimer);
+        postFinalSubmissionVerdict(
+            currentQuestionTitleSlug,
+            constructSubmissionUrl(currentQuestionTitleSlug, submissionId),
+            verdict
+        );
+    }
+
+    function clearActiveSubmitVerdictTimer() {
+        if (!activeSubmitVerdictTimer) {
+            return;
+        }
+
+        clearInterval(activeSubmitVerdictTimer);
+        activeSubmitVerdictTimer = undefined;
+    }
+
+    function isActiveSubmissionFor(titleSlug: string) {
+        if (!activeSubmissionAttempt) {
+            return false;
+        }
+
+        const attemptAge = Date.now() - activeSubmissionAttempt.submittedAt;
+        return (
+            activeSubmissionAttempt.titleSlug === titleSlug &&
+            attemptAge < 120_000 &&
+            !activeSubmissionAttempt.finalMessageSent
+        );
+    }
+
+    function postFinalSubmissionVerdict(
+        titleSlug: string,
+        submissionUrl: string,
+        verdict: string
+    ) {
+        if (!isActiveSubmissionFor(titleSlug)) {
+            return;
+        }
+
+        activeSubmissionAttempt = {
+            ...activeSubmissionAttempt!,
+            finalMessageSent: true,
+        };
+        clearActiveSubmitVerdictTimer();
+        postSubmissionEvent({
+            event: verdict === "Accepted" ? "accepted" : "verdict",
+            currentProblem: titleSlug,
+            submissionUrl,
+            submissionEventId: `result:${activeSubmissionAttempt!.attemptId}:${submissionUrl}`,
+            verdict,
+        });
+        activeSubmissionAttempt = undefined;
+    }
+
+    function postSubmitEvent() {
+        if (!reactRoot.contentWindow) {
+            return;
+        }
+
+        const currentQuestionTitleSlug = getCurrentQuestionTitleSlug();
+        if (!currentQuestionTitleSlug) {
+            return;
+        }
+
+        const now = Date.now();
+        if (now - lastSubmitEventAt < 1000) {
+            return;
+        }
+        const attemptId = `${now}-${Math.random().toString(36).slice(2)}`;
+        lastSubmitEventAt = now;
+        activeSubmissionAttempt = {
+            titleSlug: currentQuestionTitleSlug,
+            submittedAt: now,
+            attemptId,
+            initialResultText: getActiveResultPaneText(),
+            finalMessageSent: false,
+        };
+
+        postSubmissionEvent({
+            event: "submit",
+            currentProblem: currentQuestionTitleSlug,
+            submissionUrl: constructPendingSubmissionUrl(
+                currentQuestionTitleSlug
+            ),
+            submissionEventId: `submit:${currentQuestionTitleSlug}:${attemptId}`,
+        });
+        startSubmitVerdictPolling(currentQuestionTitleSlug);
+    }
+
+    function startSubmitVerdictPolling(titleSlug: string) {
+        clearActiveSubmitVerdictTimer();
+
+        const startedAt = Date.now();
+        const timeout = 45_000;
+        activeSubmitVerdictTimer = setInterval(() => {
+            if (
+                Date.now() - startedAt > timeout ||
+                !isActiveSubmissionFor(titleSlug)
+            ) {
+                clearActiveSubmitVerdictTimer();
+                return;
+            }
+
+            if (Date.now() - startedAt < 1_500) {
+                return;
+            }
+
+            const submission = getCurrentSubmission();
+            if (!submission || submission.titleSlug !== titleSlug) {
+                const activeAttempt = activeSubmissionAttempt;
+                if (!activeAttempt || activeAttempt.submissionId) {
+                    return;
+                }
+
+                const currentPageVerdict = findChangedActiveResultPaneVerdict(
+                    activeAttempt.initialResultText
+                );
+                if (!currentPageVerdict) {
+                    return;
+                }
+
+                postFinalSubmissionVerdict(
+                    titleSlug,
+                    constructPendingSubmissionUrl(titleSlug),
+                    currentPageVerdict
+                );
+                return;
+            }
+
+            if (!activeSubmissionAttempt?.submissionId) {
+                activeSubmissionAttempt = {
+                    ...activeSubmissionAttempt!,
+                    submissionId: submission.submissionId,
+                };
+            }
+
+            if (
+                activeSubmissionAttempt?.submissionId !==
+                submission.submissionId
+            ) {
+                return;
+            }
+
+            const verdict = findVerdictOnCurrentSubmissionPage(
+                submission.titleSlug,
+                submission.submissionId
+            );
+            if (!verdict) {
+                return;
+            }
+
+            postFinalSubmissionVerdict(
+                submission.titleSlug,
+                constructSubmissionUrl(
+                    submission.titleSlug,
+                    submission.submissionId
+                ),
+                verdict
+            );
+        }, 500);
+    }
+
+    function isSubmitControl(element: Element) {
+        const control = element.closest("button, [role='button']");
+        const text = control?.textContent?.replace(/\s+/g, " ").trim();
+        return text === "Submit" || text?.startsWith("Submit ");
+    }
+
+    function handleSubmitPointerEvent(event: Event) {
+        const target = event.target;
+        if (!(target instanceof Element)) {
+            return;
+        }
+
+        if (isSubmitControl(target)) {
+            postSubmitEvent();
+        }
+    }
+
+    document.addEventListener("pointerdown", handleSubmitPointerEvent, true);
+    document.addEventListener("mousedown", handleSubmitPointerEvent, true);
+    document.addEventListener("click", handleSubmitPointerEvent, true);
+
+    document.addEventListener(
+        "keydown",
+        (event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                postSubmitEvent();
+            }
+        },
+        true
+    );
+
+}
+
+function normalizeVerdictText(text: string | null | undefined) {
+    const verdict = text?.replace(/\s+/g, " ").trim();
+    return KNOWN_VERDICTS.find((knownVerdict) => knownVerdict === verdict);
+}
+
+const KNOWN_VERDICTS = [
+    "Accepted",
+    "Wrong Answer",
+    "Compile Error",
+    "Runtime Error",
+    "Time Limit Exceeded",
+    "Memory Limit Exceeded",
+    "Output Limit Exceeded",
+    "Internal Error",
+];
+
+function findCurrentResultHeaderVerdict() {
+    const bodyText = document.body.innerText?.replace(/\s+/g, " ").trim();
+    if (!bodyText) {
+        return;
+    }
+
+    return findResultHeaderVerdictInText(bodyText);
+}
+
+function findResultHeaderVerdictInText(text: string) {
+    for (const knownVerdict of KNOWN_VERDICTS) {
+        const escapedVerdict = knownVerdict.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&"
+        );
+        const resultHeaderPattern = new RegExp(
+            `(?:^|\\s)${escapedVerdict}\\s+\\d+\\s*/\\s*\\d+\\s+testcases\\s+passed(?:\\s|$)`,
+            "i"
+        );
+
+        if (resultHeaderPattern.test(text)) {
+            return knownVerdict;
+        }
+    }
+}
+
+function findVerdictOnActiveResultPane() {
+    const resultElement = document.querySelector(
+        "[data-e2e-locator='submission-result']"
+    );
+    return (
+        normalizeVerdictText(resultElement?.textContent) ??
+        findCurrentResultHeaderVerdict()
+    );
+}
+
+function getActiveResultPaneText() {
+    return (
+        document
+        .querySelector("[data-e2e-locator='submission-result']")
+        ?.textContent?.replace(/\s+/g, " ")
+            .trim() ??
+        document.body.innerText
+            ?.replace(/\s+/g, " ")
+            .match(
+                new RegExp(
+                    `(${KNOWN_VERDICTS.join("|")})\\s+\\d+\\s*/\\s*\\d+\\s+testcases\\s+passed`,
+                    "i"
+                )
+            )?.[0]
+            ?.trim()
+    );
+}
+
+function findChangedActiveResultPaneVerdict(initialResultText?: string) {
+    const resultText = getActiveResultPaneText();
+    if (!resultText || resultText === initialResultText) {
+        return;
+    }
+
+    return normalizeVerdictText(resultText) ?? findResultHeaderVerdictInText(resultText);
+}
+
+function findVerdictOnCurrentSubmissionPage(
+    titleSlug: string,
+    submissionId: string
+) {
+    const currentSubmission = getCurrentSubmission();
+    if (
+        !currentSubmission ||
+        currentSubmission.titleSlug !== titleSlug ||
+        currentSubmission.submissionId !== submissionId
+    ) {
+        return;
+    }
+
+    return findVerdictOnActiveResultPane();
+}
+
+async function getSubmissionVerdict(submissionId: string) {
+    try {
+        const response = await fetch(
+            `https://leetcode.com/submissions/detail/${submissionId}/check/`,
+            {
+                credentials: "include",
+            }
+        );
+        if (!response.ok) {
+            return;
+        }
+
+        const submission = await response.json();
+        if (
+            submission?.state === "PENDING" ||
+            submission?.state === "STARTED"
+        ) {
+            return;
+        }
+
+        return normalizeVerdictText(submission?.status_msg);
+    } catch {
+        return;
+    }
 }
 
 function waitForElement(selectors: string[]): Promise<Element> {
     return new Promise((resolve) => {
+        for (const selector of selectors) {
+            const element = document.querySelector(selector);
+            if (element) {
+                resolve(element);
+                return;
+            }
+        }
+
         const observer = new MutationObserver((mutations) => {
             for (const selector of selectors) {
                 const element = document.querySelector(selector);
@@ -355,6 +792,11 @@ function waitForElement(selectors: string[]): Promise<Element> {
             childList: true,
             subtree: true,
         });
+
+        setTimeout(() => {
+            observer.disconnect();
+            resolve(document.body);
+        }, 5000);
     });
 }
 
@@ -365,8 +807,28 @@ function getCurrentQuestionTitleSlug(): string | undefined {
     }
 }
 
+function getCurrentSubmission():
+    | { titleSlug: string; submissionId: string }
+    | undefined {
+    const match = window.location.pathname.match(
+        /^\/problems\/([^/]+)\/submissions\/(\d+)\/?/
+    );
+    if (!match) {
+        return;
+    }
+
+    return {
+        titleSlug: match[1],
+        submissionId: match[2],
+    };
+}
+
 function constructSubmissionUrl(titleSlug: string, submissionId: string) {
     return `https://leetcode.com/problems/${titleSlug}/submissions/${submissionId}/`;
+}
+
+function constructPendingSubmissionUrl(titleSlug: string) {
+    return `https://leetcode.com/problems/${titleSlug}/submissions/pending/`;
 }
 
 main();

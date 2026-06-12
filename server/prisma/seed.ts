@@ -1,39 +1,123 @@
-import { PrismaClient } from "@prisma/client";
+import { Difficulty, PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 import axios from "axios";
 
+const QUESTION_PAGE_SIZE = 100;
+const QUESTION_LIST_QUERY = `
+    query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {
+  problemsetQuestionList: questionList(
+    categorySlug: $categorySlug
+    limit: $limit
+    skip: $skip
+    filters: $filters
+  ) {
+    total: totalNum
+    questions: data {
+      acRate
+      difficulty
+      freqBar
+      frontendQuestionId: questionFrontendId
+      isFavor
+      paidOnly: isPaidOnly
+      status
+      title
+      titleSlug
+      topicTags {
+        name
+        id
+        slug
+      }
+      hasSolution
+      hasVideoSolution
+    }
+  }
+}
+`;
+
+interface LeetCodeQuestion {
+    difficulty: string;
+    frontendQuestionId: string;
+    paidOnly: boolean;
+    title: string;
+    titleSlug: string;
+    topicTags: { name: string }[];
+}
+
+interface QuestionSeed {
+    id: number;
+    title: string;
+    titleSlug: string;
+    difficulty: Difficulty;
+    tags: string[];
+}
+
+function parseDifficulty(difficulty: string): Difficulty | null {
+    if (difficulty === Difficulty.Easy) return Difficulty.Easy;
+    if (difficulty === Difficulty.Medium) return Difficulty.Medium;
+    if (difficulty === Difficulty.Hard) return Difficulty.Hard;
+    return null;
+}
+
 async function main() {
-    let requestBody = {
-        query: "\n    query problemsetQuestionList($categorySlug: String, $limit: Int, $skip: Int, $filters: QuestionListFilterInput) {\n  problemsetQuestionList: questionList(\n    categorySlug: $categorySlug\n    limit: $limit\n    skip: $skip\n    filters: $filters\n  ) {\n    total: totalNum\n    questions: data {\n      acRate\n      difficulty\n      freqBar\n      frontendQuestionId: questionFrontendId\n      isFavor\n      paidOnly: isPaidOnly\n      status\n      title\n      titleSlug\n      topicTags {\n        name\n        id\n        slug\n      }\n      hasSolution\n      hasVideoSolution\n    }\n  }\n}\n    ",
-        variables: { categorySlug: "", skip: 0, limit: 5000, filters: {} },
-    };
+    let skip = 0;
+    let total = Infinity;
+    let transformedResponse: QuestionSeed[] = [];
+    const seenQuestionIds = new Set<number>();
+    const seenQuestionSlugs = new Set<string>();
 
-    let response = await axios.post(
-        "https://leetcode.com/graphql/",
-        requestBody,
-        {
-            headers: {
-                "Accept-Encoding": "application/json",
+    while (skip < total) {
+        const response = await axios.post(
+            "https://leetcode.com/graphql/",
+            {
+                query: QUESTION_LIST_QUERY,
+                variables: {
+                    categorySlug: "",
+                    skip,
+                    limit: QUESTION_PAGE_SIZE,
+                    filters: {},
+                },
             },
-        }
-    );
-
-    let transformedResponse =
-        response.data.data.problemsetQuestionList.questions.map(
-            (question: any) => {
-                if (!question.paidOnly) {
-                    return {
-                        id: +question.frontendQuestionId,
-                        title: question.title,
-                        titleSlug: question.titleSlug,
-                        difficulty: question.difficulty,
-                        tags: question.topicTags.map((tag: any) => tag.name),
-                    };
-                }
+            {
+                headers: {
+                    "Accept-Encoding": "application/json",
+                },
             }
         );
 
-    transformedResponse = transformedResponse.filter(Boolean);
+        const questionList = response.data.data.problemsetQuestionList;
+        const questions: LeetCodeQuestion[] = questionList.questions;
+        total = questionList.total;
+
+        for (const question of questions) {
+            const questionId = +question.frontendQuestionId;
+            const difficulty = parseDifficulty(question.difficulty);
+
+            if (
+                question.paidOnly ||
+                !difficulty ||
+                seenQuestionIds.has(questionId) ||
+                seenQuestionSlugs.has(question.titleSlug)
+            ) {
+                continue;
+            }
+
+            seenQuestionIds.add(questionId);
+            seenQuestionSlugs.add(question.titleSlug);
+            transformedResponse.push({
+                id: questionId,
+                title: question.title,
+                titleSlug: question.titleSlug,
+                difficulty,
+                tags: question.topicTags.map((tag) => tag.name),
+            });
+        }
+
+        skip += questions.length;
+
+        if (!questions.length) {
+            break;
+        }
+    }
 
     await prisma.$transaction([
         prisma.question.deleteMany({}),

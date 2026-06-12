@@ -1,11 +1,14 @@
 {
     "manifest_version": 3,
-    "name": "LeetRooms",
+    "name": "TIPS Leetcode Contest",
     "version": "0.1.15",
-    "description": "Multiplayer rooms for LeetCode.",
+    "description": "Shared TIPS and rooms for LeetCode.",
     "homepage_url": "https://leetrooms.com",
-    "permissions": ["activeTab", "storage", "webRequest"],
-    "host_permissions": ["https://leetcode.com/problems/*"],
+    "permissions": ["activeTab", "storage", "tabs", "webRequest"],
+    "host_permissions": [
+        "https://leetcode.com/problems/*",
+        "https://leetcode.com/submissions/detail/*"
+    ],
     "action": {
         "default_icon": {
             "16": "icons/16.png",

@@ -1,4 +1,11 @@
-const APP_URL = import.meta.env.VITE_APP_URL;
+function resolveEnvUrl(value: string | undefined, fallback: string) {
+    return value && !value.includes("${") ? value : fallback;
+}
+
+const APP_URL = resolveEnvUrl(
+    import.meta.env.VITE_APP_URL,
+    "https://contest.techinterviewprep.support"
+);
 
 const chevronIcon = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="chevron-icon-svg" width="28" height="28">
@@ -38,7 +45,7 @@ async function main() {
 
     const openPanelTabText = document.createElement("div");
     openPanelTabText.id = "leetrooms-open-panel-tab-text";
-    openPanelTabText.innerHTML = "LeetRooms&nbsp;&nbsp;&nbsp;⚔️";
+    openPanelTabText.innerHTML = "TIPS&nbsp;&nbsp;&nbsp;💬";
 
     panelTab.addEventListener("click", () => {
         setToggleState(false);

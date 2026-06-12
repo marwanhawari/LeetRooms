@@ -8,7 +8,6 @@ import { Question, SubmissionStatus } from "../../types/Question";
 import XIcon from "../../icons/XIcon";
 import NoSubmissionIcon from "../../icons/NoSubmissionIcon";
 import AcceptedSubmissionIcon from "../../icons/AcceptedSubmissionIcon";
-import AttemptedSubmissionIcon from "../../icons/AttemptedSubmissionIcon";
 import { Tooltip } from "react-tooltip";
 
 interface Player {
@@ -49,7 +48,7 @@ function calculateTimeDifference(playerEnteredAt: Date, submittedAt: Date) {
     return timeDifference;
 }
 
-let cancelQueryTimer: number;
+let cancelQueryTimer: ReturnType<typeof setTimeout>;
 
 export default function PlayersButton({
     questions,
@@ -63,7 +62,6 @@ export default function PlayersButton({
     let {
         data: players,
         isFetching,
-        refetch,
     } = useQuery<PlayerWithSubmissions[]>({
         queryKey: ["players"],
         queryFn: async ({ signal }) => {
@@ -81,7 +79,7 @@ export default function PlayersButton({
             return response.json();
         },
         refetchOnWindowFocus: false,
-        enabled: false,
+        enabled: isOpen,
         keepPreviousData: false,
     });
 
@@ -122,6 +120,13 @@ export default function PlayersButton({
             );
             if (foundSubmission) {
                 sortedSubmissions.push(foundSubmission);
+            } else {
+                sortedSubmissions.push({
+                    title: question.title,
+                    titleSlug: question.titleSlug,
+                    difficulty: question.difficulty,
+                    url: "",
+                });
             }
         }
         return sortedSubmissions;
@@ -138,7 +143,7 @@ export default function PlayersButton({
         if (!players) {
             return undefined;
         }
-        // Sort players by number of accepted, then by number of acceptted + attempted, then by total submission time
+        // Sort players by number of accepted submissions, then by total accepted submission time.
         let ranked = players.sort((a, b) => {
             let aAccepted = a.submissions.filter(
                 (submission) =>
@@ -153,17 +158,6 @@ export default function PlayersButton({
 
             if (aAccepted.length !== bAccepted.length) {
                 return bAccepted.length - aAccepted.length;
-            }
-
-            let aSubmissions = a.submissions.filter(
-                (submission) => submission.status
-            );
-            let bSubmissions = b.submissions.filter(
-                (submission) => submission.status
-            );
-
-            if (aSubmissions.length !== bSubmissions.length) {
-                return bSubmissions.length - aSubmissions.length;
             }
 
             let aTotalSubmissionTime = aAccepted.reduce((total, submission) => {
@@ -195,18 +189,17 @@ export default function PlayersButton({
     function openModal() {
         clearTimeout(cancelQueryTimer);
         setIsOpen(true);
-        refetch();
     }
 
     return (
         <>
             <div
-                className="flex cursor-pointer flex-col items-center rounded-lg bg-lc-fg-light px-3 py-[10px] transition-all hover:bg-lc-fg-hover-light dark:bg-lc-fg dark:hover:bg-lc-fg-hover"
+                className="flex cursor-pointer flex-col items-center rounded-lg bg-[#3A5BEF] px-3 py-[10px] text-white shadow-sm transition-all hover:bg-[#2949D8] dark:bg-[#3A5BEF] dark:hover:bg-[#5B75FF]"
                 onClick={openModal}
             >
                 <div className="flex flex-row items-baseline gap-2">
                     <GraphIcon />
-                    <div>Scoreboard</div>
+                    <div>TIPS Board</div>
                 </div>
             </div>
 
@@ -245,17 +238,16 @@ export default function PlayersButton({
                                         <Spinner />
                                     ) : (
                                         <div className="flex w-full flex-col">
-                                            <div className="flex items-center justify-between border-b-[0.5px] border-gray-300 px-5 py-3 dark:border-gray-500">
+                                            <div className="flex items-center justify-between border-b-[0.5px] border-[#3A5BEF]/20 px-5 py-3 dark:border-[#8EA2FF]/20">
                                                 <div className="flex flex-col gap-y-[2px]">
                                                     <Dialog.Title
                                                         as="h3"
-                                                        className="text-lg font-medium leading-6 text-lc-text-light dark:text-white"
+                                                        className="text-lg font-semibold leading-6 text-[#3A5BEF] dark:text-[#8EA2FF]"
                                                     >
-                                                        Scoreboard
+                                                        TIPS Board
                                                     </Dialog.Title>
                                                     <div className="text-xs text-gray-400">
-                                                        {numberOfPlayersOnline}{" "}
-                                                        online
+                                                        {numberOfPlayersOnline} online · solved questions
                                                     </div>
                                                 </div>
                                                 <button onClick={closeModal}>
@@ -290,19 +282,28 @@ function Scoreboard({
         <div className="mb-3 mt-3 flex flex-col overflow-auto text-sm font-medium text-lc-text-light dark:text-white">
             {players
                 ? players.map((player) => {
+                      const solvedCount = player.submissions.filter(
+                          (submission) =>
+                              submission.status === SubmissionStatus.Accepted
+                      ).length;
                       return (
                           <div
-                              className="flex flex-row gap-3 px-5 py-2 odd:bg-[hsl(0,0%,85%)] odd:bg-opacity-[45%] dark:odd:bg-lc-bg dark:odd:bg-opacity-[45%]"
+                              className="flex flex-row items-center gap-3 px-5 py-2 odd:bg-[#3A5BEF]/[8%] dark:odd:bg-[#3A5BEF]/[16%]"
                               key={player.id}
                           >
-                              <div
-                                  className={`w-28 truncate ${
-                                      player.roomId === roomId
-                                          ? ""
-                                          : "text-[hsl(0,0%,15%,37%)] dark:text-[hsl(0,0%,100%,30%)]"
-                                  }`}
-                              >
-                                  {player.username}
+                              <div className="flex w-32 flex-col">
+                                  <div
+                                      className={`truncate ${
+                                          player.roomId === roomId
+                                              ? ""
+                                              : "text-[hsl(0,0%,15%,37%)] dark:text-[hsl(0,0%,100%,30%)]"
+                                      }`}
+                                  >
+                                      {player.username}
+                                  </div>
+                                  <div className="text-[10px] font-semibold uppercase text-[#3A5BEF] dark:text-[#8EA2FF]">
+                                      {solvedCount} solved questions
+                                  </div>
                               </div>
                               <Scores
                                   playerEnteredAt={player.updatedAt}
@@ -323,16 +324,6 @@ function Scores({
     playerEnteredAt: Date;
     submissions: PlayerSubmission[];
 }) {
-    function getSubmissionStatusIcon(status: SubmissionStatus | undefined) {
-        if (status === SubmissionStatus.Accepted) {
-            return <AcceptedSubmissionIcon />;
-        } else if (status === SubmissionStatus.Attempted) {
-            return <AttemptedSubmissionIcon />;
-        } else {
-            return <NoSubmissionIcon />;
-        }
-    }
-
     function getSubmissionTime(
         playerEnteredAt: Date,
         submission: PlayerSubmission
@@ -394,7 +385,11 @@ function Scores({
                                 submission
                             )}
                         >
-                            {getSubmissionStatusIcon(submission.status)}
+                            {submission.status === SubmissionStatus.Accepted ? (
+                                <AcceptedSubmissionIcon />
+                            ) : (
+                                <NoSubmissionIcon />
+                            )}
                         </div>
                         {submission.status === SubmissionStatus.Accepted && (
                             <Tooltip id={submission.titleSlug} />

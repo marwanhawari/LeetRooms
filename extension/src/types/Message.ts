@@ -11,6 +11,7 @@ export enum ChatEvent {
     Join = "Join",
     Leave = "Leave",
     Submit = "Submit",
+    Verdict = "Verdict",
     Accepted = "Accepted",
     Complete = "Complete",
 }
