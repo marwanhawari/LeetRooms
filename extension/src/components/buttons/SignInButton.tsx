@@ -2,7 +2,11 @@ import { SERVER_URL } from "../../config";
 import { AuthProvider } from "../../types/AuthProvider";
 
 async function signIn(authProviderEndpoint: string) {
-    window.open(`${SERVER_URL}/${authProviderEndpoint}`);
+    window.open(
+        `${SERVER_URL}/${authProviderEndpoint}`,
+        "_blank",
+        "noopener,noreferrer"
+    );
 }
 
 export default function SignInButton({

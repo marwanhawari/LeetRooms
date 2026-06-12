@@ -8,7 +8,6 @@ import { Question, SubmissionStatus } from "../../types/Question";
 import XIcon from "../../icons/XIcon";
 import NoSubmissionIcon from "../../icons/NoSubmissionIcon";
 import AcceptedSubmissionIcon from "../../icons/AcceptedSubmissionIcon";
-import AttemptedSubmissionIcon from "../../icons/AttemptedSubmissionIcon";
 import { Tooltip } from "react-tooltip";
 
 interface Player {
@@ -121,6 +120,13 @@ export default function PlayersButton({
             );
             if (foundSubmission) {
                 sortedSubmissions.push(foundSubmission);
+            } else {
+                sortedSubmissions.push({
+                    title: question.title,
+                    titleSlug: question.titleSlug,
+                    difficulty: question.difficulty,
+                    url: "",
+                });
             }
         }
         return sortedSubmissions;
@@ -137,7 +143,7 @@ export default function PlayersButton({
         if (!players) {
             return undefined;
         }
-        // Sort players by number of accepted, then by number of acceptted + attempted, then by total submission time
+        // Sort players by number of accepted submissions, then by total accepted submission time.
         let ranked = players.sort((a, b) => {
             let aAccepted = a.submissions.filter(
                 (submission) =>
@@ -152,17 +158,6 @@ export default function PlayersButton({
 
             if (aAccepted.length !== bAccepted.length) {
                 return bAccepted.length - aAccepted.length;
-            }
-
-            let aSubmissions = a.submissions.filter(
-                (submission) => submission.status
-            );
-            let bSubmissions = b.submissions.filter(
-                (submission) => submission.status
-            );
-
-            if (aSubmissions.length !== bSubmissions.length) {
-                return bSubmissions.length - aSubmissions.length;
             }
 
             let aTotalSubmissionTime = aAccepted.reduce((total, submission) => {
@@ -204,7 +199,7 @@ export default function PlayersButton({
             >
                 <div className="flex flex-row items-baseline gap-2">
                     <GraphIcon />
-                    <div>Tips Board</div>
+                    <div>TIPS Board</div>
                 </div>
             </div>
 
@@ -249,10 +244,10 @@ export default function PlayersButton({
                                                         as="h3"
                                                         className="text-lg font-semibold leading-6 text-[#3A5BEF] dark:text-[#8EA2FF]"
                                                     >
-                                                        Tips Board
+                                                        TIPS Board
                                                     </Dialog.Title>
                                                     <div className="text-xs text-gray-400">
-                                                        {numberOfPlayersOnline} online · hints, tries, solves
+                                                        {numberOfPlayersOnline} online · solved questions
                                                     </div>
                                                 </div>
                                                 <button onClick={closeModal}>
@@ -291,9 +286,6 @@ function Scoreboard({
                           (submission) =>
                               submission.status === SubmissionStatus.Accepted
                       ).length;
-                      const triedCount = player.submissions.filter(
-                          (submission) => submission.status
-                      ).length;
                       return (
                           <div
                               className="flex flex-row items-center gap-3 px-5 py-2 odd:bg-[#3A5BEF]/[8%] dark:odd:bg-[#3A5BEF]/[16%]"
@@ -310,7 +302,7 @@ function Scoreboard({
                                       {player.username}
                                   </div>
                                   <div className="text-[10px] font-semibold uppercase text-[#3A5BEF] dark:text-[#8EA2FF]">
-                                      {solvedCount} tips · {triedCount} tries
+                                      {solvedCount} solved questions
                                   </div>
                               </div>
                               <Scores
@@ -332,16 +324,6 @@ function Scores({
     playerEnteredAt: Date;
     submissions: PlayerSubmission[];
 }) {
-    function getSubmissionStatusIcon(status: SubmissionStatus | undefined) {
-        if (status === SubmissionStatus.Accepted) {
-            return <AcceptedSubmissionIcon />;
-        } else if (status === SubmissionStatus.Attempted) {
-            return <AttemptedSubmissionIcon />;
-        } else {
-            return <NoSubmissionIcon />;
-        }
-    }
-
     function getSubmissionTime(
         playerEnteredAt: Date,
         submission: PlayerSubmission
@@ -403,7 +385,11 @@ function Scores({
                                 submission
                             )}
                         >
-                            {getSubmissionStatusIcon(submission.status)}
+                            {submission.status === SubmissionStatus.Accepted ? (
+                                <AcceptedSubmissionIcon />
+                            ) : (
+                                <NoSubmissionIcon />
+                            )}
                         </div>
                         {submission.status === SubmissionStatus.Accepted && (
                             <Tooltip id={submission.titleSlug} />

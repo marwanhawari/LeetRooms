@@ -52,14 +52,14 @@ export default function Login() {
                     <img
                         className="mb-3 mt-32 h-24 w-48 object-contain"
                         src={TipsLogo}
-                        alt="tips logo"
+                        alt="TIPS logo"
                     />
                 </a>
                 <div className="text-xl font-semibold text-[#3A5BEF] dark:text-[#8EA2FF]">
-                    tips
+                    TIPS
                 </div>
                 <div className="mt-1 text-xs font-medium text-gray-500 dark:text-gray-400">
-                    multiplayer problem-solving tips
+                    multiplayer problem-solving TIPS
                 </div>
                 <div className="mt-10 flex flex-col items-center justify-center gap-y-3">
                     {authProviders.map((authProvider) => {

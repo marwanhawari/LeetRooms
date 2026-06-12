@@ -5,7 +5,7 @@ export default function CookiesWarning() {
                 ⚠️ Third-party cookies are disabled
             </div>
             <div className="mt-10 flex grow flex-col gap-2 px-4">
-                tips only works if you enable third-party cookies. To
+                TIPS only works if you enable third-party cookies. To
                 enable third-party cookies:
                 <ul className="list-inside list-decimal">
                     <li>Go to chrome://settings/cookies</li>
@@ -17,7 +17,7 @@ export default function CookiesWarning() {
                 </ul>
             </div>
             <div className="px-4 text-center text-xs">
-                tips uses cookies to manage your login session.
+                TIPS uses cookies to manage your login session.
             </div>
         </div>
     );

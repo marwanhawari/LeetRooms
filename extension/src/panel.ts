@@ -4,7 +4,7 @@ function resolveEnvUrl(value: string | undefined, fallback: string) {
 
 const APP_URL = resolveEnvUrl(
     import.meta.env.VITE_APP_URL,
-    "https://app.leetrooms.localhost"
+    "https://contest.techinterviewprep.support"
 );
 
 const chevronIcon = `
@@ -45,7 +45,7 @@ async function main() {
 
     const openPanelTabText = document.createElement("div");
     openPanelTabText.id = "leetrooms-open-panel-tab-text";
-    openPanelTabText.innerHTML = "tips&nbsp;&nbsp;&nbsp;💬";
+    openPanelTabText.innerHTML = "TIPS&nbsp;&nbsp;&nbsp;💬";
 
     panelTab.addEventListener("click", () => {
         setToggleState(false);

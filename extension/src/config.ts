@@ -10,7 +10,7 @@ function resolveEnvUrl(value: string | undefined, fallback: string) {
 
 const SERVER_URL = resolveEnvUrl(
     import.meta.env.VITE_SERVER_URL,
-    "https://api.leetrooms.localhost"
+    "https://contest.techinterviewprep.support"
 );
 
 const authProviders: AuthProvider[] = [

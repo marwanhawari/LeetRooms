@@ -142,3 +142,14 @@ dump.rdb
 
 # Turborepo
 .turbo
+
+# Extension release artifacts
+extension/*.zip
+extension/*.tar.gz
+
+# Terraform local state and machine-specific values
+**/.terraform/
+**/terraform.tfstate
+**/terraform.tfstate.*
+**/terraform.tfvars
+**/terraform.tfvars.json

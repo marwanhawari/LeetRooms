@@ -144,7 +144,7 @@ export default function Room({
         let newAcceptedMessage: MessageInterface = {
             timestamp: Date.now(),
             username: username,
-            body: `shared a winning tip for ${problem.title}!`,
+            body: `solved ${problem.title}!`,
             chatEvent: ChatEvent.Accepted,
             color: userColor,
         };
@@ -250,36 +250,13 @@ export default function Room({
             let submissionStatus: SubmissionStatus | undefined;
             switch (event.data.event) {
                 case "submit":
-                    let newSubmissionMessage: MessageInterface = {
-                        timestamp: Date.now(),
-                        username: username,
-                        body: "sent a solution tip.",
-                        chatEvent: ChatEvent.Submit,
-                        color: userColor,
-                    };
-                    socket.emit("chat-message", newSubmissionMessage);
-                    submissionStatus = SubmissionStatus.Attempted;
-                    break;
                 case "verdict":
-                    let verdictMessage: MessageInterface = {
-                        timestamp: Date.now(),
-                        username: username,
-                        body: `needs another tip: ${
-                            event.data.verdict ?? "a verdict"
-                        } on ${kebabToTitle(event.data.currentProblem)}.`,
-                        chatEvent: ChatEvent.Verdict,
-                        color: userColor,
-                    };
-                    if (event.data?.currentProblem) {
-                        socket.emit("chat-message", verdictMessage);
-                    }
-                    submissionStatus = SubmissionStatus.Attempted;
-                    break;
+                    return;
                 case "accepted":
                     let newAcceptedMessage: MessageInterface = {
                         timestamp: Date.now(),
                         username: username,
-                        body: `shared a winning tip for ${kebabToTitle(
+                        body: `solved ${kebabToTitle(
                             event.data.currentProblem
                         )}!`,
                         chatEvent: ChatEvent.Accepted,
@@ -382,7 +359,7 @@ export default function Room({
                         <div className="flex items-center gap-2">
                             <img
                                 src={TipsLogo}
-                                alt="tips logo"
+                                alt="TIPS logo"
                                 className="h-5 w-12 object-contain"
                             />
                             <div className="text-xs font-medium">

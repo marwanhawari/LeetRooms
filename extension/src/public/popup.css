@@ -46,6 +46,13 @@ h2 {
     gap: 0.5rem;
 }
 
+.popup-logo-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+}
+
 #leetrooms-instructions {
     gap: 0.75rem;
 }
@@ -123,6 +130,8 @@ input:checked + .slider:before {
 }
 
 #leetrooms-icon {
-    width: 3.75rem;
+    width: 11rem;
+    max-width: 90%;
     height: auto;
+    display: block;
 }

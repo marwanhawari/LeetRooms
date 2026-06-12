@@ -4,7 +4,7 @@ function resolveEnvUrl(value: string | undefined, fallback: string) {
 
 const APP_URL = resolveEnvUrl(
     import.meta.env.VITE_APP_URL,
-    "https://app.leetrooms.localhost"
+    "https://contest.techinterviewprep.support"
 );
 
 const XIconSVG = `
@@ -236,7 +236,7 @@ async function main() {
 
             const warningText = document.createElement("div");
             warningText.textContent =
-                "tips is not compatible with the old LeetCode UI. Please switch to the new UI to use tips.";
+                "TIPS is not compatible with the old LeetCode UI. Please switch to the new UI to use TIPS.";
             warningText.style.flexGrow = "1";
             warningText.style.paddingLeft = "96px";
             newUIWarningBanner.appendChild(warningText);
