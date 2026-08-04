@@ -18,35 +18,48 @@ interface Player {
     roomId: string;
 }
 
+interface PlayerSubmissionAttempt {
+    id?: string;
+    status: SubmissionStatus;
+    updatedAt: Date | string;
+    url: string;
+    code?: string | null;
+    lang?: string | null;
+    points: number;
+}
+
 interface PlayerSubmission {
+    questionId?: number | string;
     title: string;
     titleSlug: string;
     difficulty: string;
-    status?: SubmissionStatus;
-    updatedAt?: Date;
-    url: string;
+    status?: SubmissionStatus | null;
+    updatedAt?: Date | string | null;
+    url?: string | null;
+    code?: string | null;
+    lang?: string | null;
+    attempts?: PlayerSubmissionAttempt[];
+    score?: number;
 }
 
 interface PlayerWithSubmissions extends Player {
     submissions: PlayerSubmission[];
+    totalScore?: number;
+    acceptedCount?: number;
+    failedAttemptsCount?: number;
 }
 
-function calculateTimeDifference(playerEnteredAt: Date, submittedAt: Date) {
+function calculateTimeDifference(
+    playerEnteredAt: Date | string,
+    submittedAt: Date | string
+) {
     const dateConvertedSubmissionTime = new Date(submittedAt);
+    const dateConvertedPlayerEnteredAt = new Date(playerEnteredAt);
 
-    let dateConvertedPlayerEnteredAt = new Date(playerEnteredAt);
-    const userTimezoneOffset =
-        dateConvertedPlayerEnteredAt.getTimezoneOffset() * 60000;
-    dateConvertedPlayerEnteredAt = new Date(
-        dateConvertedPlayerEnteredAt.getTime() +
-            userTimezoneOffset * Math.sign(userTimezoneOffset)
-    );
-
-    const timeDifference =
+    return (
         dateConvertedSubmissionTime.getTime() -
-        dateConvertedPlayerEnteredAt.getTime();
-
-    return timeDifference;
+        dateConvertedPlayerEnteredAt.getTime()
+    );
 }
 
 let cancelQueryTimer: number;
@@ -81,7 +94,7 @@ export default function PlayersButton({
             return response.json();
         },
         refetchOnWindowFocus: false,
-        enabled: false,
+        enabled: isOpen,
         keepPreviousData: false,
     });
 
@@ -98,7 +111,7 @@ export default function PlayersButton({
         }
         let playersWithSortedSubmissions: PlayerWithSubmissions[] = [];
         for (let player of players) {
-            let submissions = player.submissions;
+            let submissions = player.submissions || [];
             let sortedSubmissions = sortSubmissionsByQuestionOrder(
                 submissions,
                 questions
@@ -118,10 +131,25 @@ export default function PlayersButton({
         let sortedSubmissions = [];
         for (let question of questions) {
             let foundSubmission = submissions.find(
-                (submission) => submission.titleSlug === question.titleSlug
+                (submission) =>
+                    submission &&
+                    (submission.titleSlug === question.titleSlug ||
+                        String(submission.questionId) === String(question.id))
             );
             if (foundSubmission) {
                 sortedSubmissions.push(foundSubmission);
+            } else {
+                sortedSubmissions.push({
+                    questionId: question.id,
+                    title: question.title,
+                    titleSlug: question.titleSlug,
+                    difficulty: question.difficulty,
+                    status: null,
+                    updatedAt: null,
+                    url: null,
+                    code: null,
+                    lang: null,
+                });
             }
         }
         return sortedSubmissions;
@@ -134,12 +162,18 @@ export default function PlayersButton({
 
     let rankedPlayers = rankPlayers(playersWithSortedSubmissions);
 
+    const [selectedReportPlayer, setSelectedReportPlayer] = useState<PlayerWithSubmissions | null>(null);
+
     function rankPlayers(players: PlayerWithSubmissions[] | undefined) {
         if (!players) {
             return undefined;
         }
-        // Sort players by number of accepted, then by number of acceptted + attempted, then by total submission time
-        let ranked = players.sort((a, b) => {
+        let ranked = [...players].sort((a, b) => {
+            const scoreA = a.totalScore ?? 0;
+            const scoreB = b.totalScore ?? 0;
+            if (scoreA !== scoreB) {
+                return scoreB - scoreA;
+            }
             let aAccepted = a.submissions.filter(
                 (submission) =>
                     submission.status === SubmissionStatus.Accepted &&
@@ -266,6 +300,7 @@ export default function PlayersButton({
                                             <Scoreboard
                                                 players={rankedPlayers}
                                                 roomId={roomId}
+                                                onSelectPlayer={(player) => setSelectedReportPlayer(player)}
                                             />
                                         </div>
                                     )}
@@ -275,6 +310,13 @@ export default function PlayersButton({
                     </div>
                 </Dialog>
             </Transition>
+
+            {selectedReportPlayer && (
+                <UserReportModal
+                    player={selectedReportPlayer}
+                    onClose={() => setSelectedReportPlayer(null)}
+                />
+            )}
         </>
     );
 }
@@ -282,29 +324,45 @@ export default function PlayersButton({
 function Scoreboard({
     players,
     roomId,
+    onSelectPlayer,
 }: {
     players: PlayerWithSubmissions[] | undefined;
     roomId: string;
+    onSelectPlayer: (player: PlayerWithSubmissions) => void;
 }) {
     return (
         <div className="mb-3 mt-3 flex flex-col overflow-auto text-sm font-medium text-lc-text-light dark:text-white">
             {players
-                ? players.map((player) => {
+                ? players.map((player, rankIndex) => {
+                      const totalScore = player.totalScore ?? 0;
                       return (
                           <div
-                              className="flex flex-row gap-3 px-5 py-2 odd:bg-[hsl(0,0%,85%)] odd:bg-opacity-[45%] dark:odd:bg-lc-bg dark:odd:bg-opacity-[45%]"
+                              className="flex flex-row items-center gap-3 px-5 py-2 odd:bg-[hsl(0,0%,85%)] odd:bg-opacity-[45%] dark:odd:bg-lc-bg dark:odd:bg-opacity-[45%]"
                               key={player.id}
                           >
                               <div
-                                  className={`w-28 truncate ${
+                                  onClick={() => onSelectPlayer(player)}
+                                  className={`flex w-36 cursor-pointer flex-row items-center gap-1.5 truncate transition-all hover:text-emerald-500 dark:hover:text-emerald-400 ${
                                       player.roomId === roomId
                                           ? ""
                                           : "text-[hsl(0,0%,15%,37%)] dark:text-[hsl(0,0%,100%,30%)]"
                                   }`}
+                                  title="Click to view detailed submission report"
                               >
-                                  {player.username}
+                                  <span className="text-xs font-bold text-gray-400">
+                                      {rankIndex === 0 ? "🥇" : rankIndex === 1 ? "🥈" : rankIndex === 2 ? "🥉" : `#${rankIndex + 1}`}
+                                  </span>
+                                  <span className="truncate underline underline-offset-2">{player.username}</span>
+                                  <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                      totalScore >= 0
+                                          ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                          : "bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                                  }`}>
+                                      {totalScore > 0 ? `+${totalScore}` : totalScore}
+                                  </span>
                               </div>
                               <Scores
+                                  playerId={player.id}
                                   playerEnteredAt={player.updatedAt}
                                   submissions={player.submissions}
                               />
@@ -317,13 +375,15 @@ function Scoreboard({
 }
 
 function Scores({
+    playerId,
     playerEnteredAt,
     submissions,
 }: {
-    playerEnteredAt: Date;
+    playerId: number;
+    playerEnteredAt: Date | string;
     submissions: PlayerSubmission[];
 }) {
-    function getSubmissionStatusIcon(status: SubmissionStatus | undefined) {
+    function getSubmissionStatusIcon(status?: SubmissionStatus | null) {
         if (status === SubmissionStatus.Accepted) {
             return <AcceptedSubmissionIcon />;
         } else if (status === SubmissionStatus.Attempted) {
@@ -334,7 +394,7 @@ function Scores({
     }
 
     function getSubmissionTime(
-        playerEnteredAt: Date,
+        playerEnteredAt: Date | string,
         submission: PlayerSubmission
     ) {
         const submissionTime = submission.updatedAt;
@@ -350,25 +410,25 @@ function Scores({
             submissionTime
         );
 
+        if (solvedTime < 0) return "0s";
+
         const seconds = Math.floor((solvedTime / 1000) % 60);
         const minutes = Math.floor((solvedTime / (1000 * 60)) % 60);
-        const hours = Math.floor((solvedTime / (1000 * 60 * 60)) % 24);
+        const hours = Math.floor(solvedTime / (1000 * 60 * 60));
 
         let result = "";
-        if (seconds) {
-            result += `${seconds}s`;
+        if (hours > 0) {
+            result += `${hours}h `;
         }
-        if (minutes) {
-            result = `${minutes}m ${result}`;
+        if (minutes > 0 || hours > 0) {
+            result += `${minutes}m `;
         }
-        if (hours) {
-            result = `${hours}h ${result}`;
-        }
-        return result;
+        result += `${seconds}s`;
+        return result.trim();
     }
 
     function handleClickSubmission(submission: PlayerSubmission) {
-        if (submission.status !== SubmissionStatus.Accepted) {
+        if (submission.status !== SubmissionStatus.Accepted || !submission.url) {
             return;
         }
         window.open(submission.url, "_blank");
@@ -376,7 +436,9 @@ function Scores({
 
     return (
         <div className="flex flex-1 flex-row justify-around">
-            {submissions.map((submission) => {
+            {submissions.map((submission, index) => {
+                const tooltipId = `tooltip-${playerId}-${submission.titleSlug || index}`;
+                const solvedTime = getSubmissionTime(playerEnteredAt, submission);
                 return (
                     <div
                         onClick={() => handleClickSubmission(submission)}
@@ -385,19 +447,16 @@ function Scores({
                                 ? "cursor-pointer"
                                 : ""
                         }
-                        key={submission.titleSlug}
+                        key={submission.titleSlug || index}
                     >
                         <div
-                            data-tooltip-id={submission.titleSlug}
-                            data-tooltip-content={getSubmissionTime(
-                                playerEnteredAt,
-                                submission
-                            )}
+                            data-tooltip-id={tooltipId}
+                            data-tooltip-content={solvedTime}
                         >
                             {getSubmissionStatusIcon(submission.status)}
                         </div>
                         {submission.status === SubmissionStatus.Accepted && (
-                            <Tooltip id={submission.titleSlug} />
+                            <Tooltip id={tooltipId} />
                         )}
                     </div>
                 );
@@ -688,3 +747,180 @@ let mockPlayers: PlayerWithSubmissions[] = [
         ],
     },
 ];
+
+function UserReportModal({
+    player,
+    onClose,
+}: {
+    player: PlayerWithSubmissions | null;
+    onClose: () => void;
+}) {
+    if (!player) return null;
+
+    const totalScore = player.totalScore ?? 0;
+    const acceptedCount =
+        player.acceptedCount ??
+        player.submissions.filter((s) => s.status === SubmissionStatus.Accepted)
+            .length;
+    const failedCount = player.failedAttemptsCount ?? 0;
+
+    return (
+        <Transition appear show={Boolean(player)} as={Fragment}>
+            <Dialog as="div" className="relative z-20" onClose={onClose}>
+                <Transition.Child
+                    as={Fragment}
+                    enter="ease-out duration-300"
+                    enterFrom="opacity-0"
+                    enterTo="opacity-100"
+                    leave="ease-in duration-200"
+                    leaveFrom="opacity-100"
+                    leaveTo="opacity-0"
+                >
+                    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+                </Transition.Child>
+                <div className="fixed inset-0 overflow-y-auto">
+                    <div className="flex min-h-full items-center justify-center p-4">
+                        <Transition.Child
+                            as={Fragment}
+                            enter="ease-out duration-300"
+                            enterFrom="opacity-0 scale-95"
+                            enterTo="opacity-100 scale-100"
+                            leave="ease-in duration-200"
+                            leaveFrom="opacity-100 scale-100"
+                            leaveTo="opacity-0 scale-95"
+                        >
+                            <Dialog.Panel className="w-full max-w-lg overflow-hidden rounded-2xl bg-lc-fg-light p-5 shadow-2xl transition-all dark:bg-lc-fg dark:text-white">
+                                <div className="flex items-center justify-between border-b border-gray-200 pb-3 dark:border-gray-700">
+                                    <div>
+                                        <Dialog.Title
+                                            as="h3"
+                                            className="text-xl font-bold text-lc-text-light dark:text-white"
+                                        >
+                                            📊 {player.username}'s Report
+                                        </Dialog.Title>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                                            Detailed submission history & scoring breakdown
+                                        </p>
+                                    </div>
+                                    <button
+                                        onClick={onClose}
+                                        className="rounded-lg p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all"
+                                    >
+                                        <XIcon />
+                                    </button>
+                                </div>
+
+                                <div className="my-4 grid grid-cols-3 gap-2 text-center">
+                                    <div className="rounded-xl bg-gray-100 p-2.5 dark:bg-lc-fg-modal">
+                                        <div className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">
+                                            Total Score
+                                        </div>
+                                        <div
+                                            className={`text-lg font-extrabold ${
+                                                totalScore >= 0
+                                                    ? "text-emerald-500 dark:text-emerald-400"
+                                                    : "text-rose-500 dark:text-rose-400"
+                                            }`}
+                                        >
+                                            {totalScore > 0
+                                                ? `+${totalScore}`
+                                                : totalScore}{" "}
+                                            pts
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl bg-gray-100 p-2.5 dark:bg-lc-fg-modal">
+                                        <div className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">
+                                            Accepted (+100)
+                                        </div>
+                                        <div className="text-lg font-extrabold text-emerald-500 dark:text-emerald-400">
+                                            {acceptedCount}
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl bg-gray-100 p-2.5 dark:bg-lc-fg-modal">
+                                        <div className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">
+                                            Failed (-5)
+                                        </div>
+                                        <div className="text-lg font-extrabold text-rose-500 dark:text-rose-400">
+                                            {failedCount}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="max-h-80 overflow-y-auto pr-1 space-y-3">
+                                    {player.submissions.map((sub, idx) => {
+                                        const attempts = sub.attempts || [];
+                                        return (
+                                            <div
+                                                key={sub.titleSlug || idx}
+                                                className="rounded-xl border border-gray-200 bg-white/60 p-3.5 dark:border-gray-700 dark:bg-lc-fg-modal/50"
+                                            >
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className="font-semibold text-sm text-lc-text-light dark:text-white">
+                                                        {sub.title}
+                                                    </span>
+                                                    <span
+                                                        className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                                                            (sub.score ?? 0) >= 0
+                                                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                                                : "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                                        }`}
+                                                    >
+                                                        {sub.score !== undefined
+                                                            ? `${
+                                                                  sub.score > 0
+                                                                      ? "+"
+                                                                      : ""
+                                                              }${sub.score} pts`
+                                                            : "0 pts"}
+                                                    </span>
+                                                </div>
+                                                {attempts.length === 0 ? (
+                                                    <div className="text-xs italic text-gray-400">
+                                                        No submission attempts recorded
+                                                    </div>
+                                                ) : (
+                                                    <div className="space-y-1.5">
+                                                        {attempts.map((att, aIdx) => (
+                                                            <div
+                                                                key={att.id || aIdx}
+                                                                className="flex items-center justify-between text-xs rounded-lg bg-gray-100 px-3 py-1.5 dark:bg-lc-fg-modal"
+                                                            >
+                                                                <span
+                                                                    className={
+                                                                        att.status ===
+                                                                        SubmissionStatus.Accepted
+                                                                            ? "text-emerald-500 font-bold"
+                                                                            : "text-rose-400 font-medium"
+                                                                    }
+                                                                >
+                                                                    {att.status ===
+                                                                    SubmissionStatus.Accepted
+                                                                        ? "✓ Accepted (+100 pts)"
+                                                                        : "✗ Failed Attempt (-5 pts)"}
+                                                                </span>
+                                                                {att.url && (
+                                                                    <a
+                                                                        href={att.url}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-blue-500 hover:text-blue-400 font-medium underline underline-offset-2"
+                                                                    >
+                                                                        View Submission ↗
+                                                                    </a>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </Dialog.Panel>
+                        </Transition.Child>
+                    </div>
+                </div>
+            </Dialog>
+        </Transition>
+    );
+}

@@ -259,6 +259,9 @@ async function main() {
             currentQuestionTitleSlug,
             submissionId
         );
+        let code = getCodeFromEditor();
+        let lang = getLanguageFromEditor();
+
         reactRoot.contentWindow.postMessage(
             {
                 extension: "leetrooms",
@@ -266,6 +269,8 @@ async function main() {
                 event: "submit",
                 currentProblem: currentQuestionTitleSlug,
                 submissionUrl: submissionUrl,
+                code: code,
+                lang: lang,
             },
             APP_URL
         );
@@ -273,14 +278,29 @@ async function main() {
         const startTime = Date.now();
         const timeout = 20_000;
         submissionButtonTimer = setInterval(() => {
-            const element = document.querySelector(
-                "[data-e2e-locator='submission-result']"
+            const elements = [
+                document.querySelector("[data-e2e-locator='submission-result']"),
+                document.querySelector("[data-cy='submission-result']"),
+                document.querySelector(".result-state"),
+                document.querySelector("[class*='result-state']"),
+            ];
+            let isAccepted = elements.some(
+                (el) => el?.textContent?.includes("Accepted") || el?.innerHTML?.includes("Accepted")
             );
-            if (element?.innerHTML === "Accepted") {
+            if (!isAccepted) {
+                // Fallback check on document body for recent submission status modal
+                const modal = document.querySelector("[class*='submission']");
+                if (modal?.textContent?.includes("Accepted")) {
+                    isAccepted = true;
+                }
+            }
+
+            if (isAccepted) {
                 clearInterval(submissionButtonTimer);
                 if (!reactRoot.contentWindow || !currentQuestionTitleSlug) {
                     return;
                 }
+                const latestCode = getCodeFromEditor() || code;
                 reactRoot.contentWindow.postMessage(
                     {
                         extension: "leetrooms",
@@ -288,6 +308,8 @@ async function main() {
                         event: "accepted",
                         currentProblem: currentQuestionTitleSlug,
                         submissionUrl: submissionUrl,
+                        code: latestCode,
+                        lang: lang,
                     },
                     APP_URL
                 );
@@ -359,14 +381,50 @@ function waitForElement(selectors: string[]): Promise<Element> {
 }
 
 function getCurrentQuestionTitleSlug(): string | undefined {
-    const currentUrl = window.location.href;
-    if (currentUrl.startsWith("https://leetcode.com/problems/")) {
-        return currentUrl.split("/")[4];
+    try {
+        const pathname = window.location.pathname;
+        const parts = pathname.split("/").filter(Boolean);
+        if (parts[0] === "problems" && parts[1]) {
+            return parts[1].split("?")[0].split("#")[0].trim().toLowerCase();
+        }
+    } catch (e) {
+        console.error("Failed to parse question title slug from URL", e);
     }
+    return undefined;
 }
 
 function constructSubmissionUrl(titleSlug: string, submissionId: string) {
     return `https://leetcode.com/problems/${titleSlug}/submissions/${submissionId}/`;
+}
+
+function getCodeFromEditor(): string | undefined {
+    try {
+        const viewLines = document.querySelectorAll(".monaco-editor .view-line");
+        if (viewLines && viewLines.length > 0) {
+            return Array.from(viewLines)
+                .map((line) => line.textContent || "")
+                .join("\n");
+        }
+        const textArea = document.querySelector(".monaco-editor textarea") as HTMLTextAreaElement;
+        if (textArea && textArea.value) {
+            return textArea.value;
+        }
+    } catch (e) {
+        console.error("Failed to extract code from editor:", e);
+    }
+    return undefined;
+}
+
+function getLanguageFromEditor(): string | undefined {
+    try {
+        const langButton = document.querySelector("[data-cy='lang-select'] button, button[id*='lang']");
+        if (langButton && langButton.textContent) {
+            return langButton.textContent.trim();
+        }
+    } catch (e) {
+        console.error("Failed to extract language from editor:", e);
+    }
+    return undefined;
 }
 
 main();

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
-import { RoomsPathParameter, PlayerWithSubmissions } from "./rooms.model";
-import { Question, RoomQuestion } from "@prisma/client";
+import { RoomsPathParameter, PlayerWithSubmissions, PlayerSubmission } from "./rooms.model";
+import { Question, RoomQuestion, SubmissionStatus } from "@prisma/client";
 import prisma from "../../index";
 import { nanoid } from "nanoid";
 import {
@@ -24,34 +24,121 @@ export async function getRoomPlayers(
     next: NextFunction
 ) {
     try {
-        let room = await getUserRoomSession(req.session.passport.user.id);
-        if (!room?.roomId) {
+        let roomSession = await getUserRoomSession(req.session.passport.user.id);
+        if (!roomSession?.roomId) {
             throw new Error("Could not find a room for the current user");
         }
-        let roomId = room.roomId;
-        let response: PlayerWithSubmissions[] = await prisma.$queryRaw`SELECT 
-        u."id",
-        u."username",
-        u."roomId",
-        ru."joinedAt" as "updatedAt",
-        json_agg(
-            json_build_object(
-                'questionId', q."id", 
-                'title', q."title",
-                'titleSlug', q."titleSlug",
-                'difficulty', q."difficulty",
-                'status', s."status",
-                'updatedAt', s."updatedAt",
-                'url', s."url"
-            )
-        ) AS submissions
-    FROM "User" u
-    JOIN "RoomUser" ru ON u."id" = ru."userId"
-    JOIN "Room" r ON r."id" = ${roomId} AND ru."roomId" = r."id"
-    JOIN "RoomQuestion" rq ON r."id" = rq."roomId"
-    JOIN "Question" q ON rq."questionId" = q."id"
-    LEFT JOIN "Submission" s ON u."id" = s."userId" AND s."questionId" = q."id" AND s."roomId" = r."id"
-    GROUP BY u."id", ru."joinedAt", u."roomId";`;
+        let roomId = roomSession.roomId;
+
+        const room = await prisma.room.findUnique({
+            where: { id: roomId },
+            include: {
+                questions: {
+                    include: {
+                        question: true,
+                    },
+                },
+                RoomUser: {
+                    include: {
+                        user: true,
+                    },
+                },
+            },
+        });
+
+        if (!room) {
+            throw new Error(`Could not find room with id: ${roomId}`);
+        }
+
+        const submissions = await prisma.submission.findMany({
+            where: { roomId: roomId },
+            orderBy: { createdAt: "asc" },
+        });
+
+        const response: PlayerWithSubmissions[] = room.RoomUser.map((roomUser) => {
+            const user = roomUser.user;
+            const userSubmissions = submissions.filter((s) => s.userId === user.id);
+
+            let totalScore = 0;
+            let acceptedCount = 0;
+            let failedAttemptsCount = 0;
+
+            const questionSubmissions: PlayerSubmission[] = room.questions.map((rq) => {
+                const q = rq.question;
+                const attemptsForQuestion = userSubmissions.filter(
+                    (s) => s.questionId === q.id
+                );
+
+                let questionStatus: SubmissionStatus | null = null;
+                let latestUpdatedAt: Date | string | null = null;
+                let latestUrl: string | null = null;
+                let latestCode: string | null = null;
+                let latestLang: string | null = null;
+                let questionScore = 0;
+
+                const formattedAttempts = attemptsForQuestion.map((att) => {
+                    const isAccepted = att.status === SubmissionStatus.Accepted;
+                    const points = isAccepted ? 100 : -5;
+                    questionScore += points;
+
+                    if (isAccepted) {
+                        acceptedCount += 1;
+                        questionStatus = SubmissionStatus.Accepted;
+                        latestUpdatedAt = att.updatedAt;
+                        latestUrl = att.url;
+                        latestCode = att.code;
+                        latestLang = att.lang;
+                    } else {
+                        failedAttemptsCount += 1;
+                        if (!questionStatus) {
+                            questionStatus = SubmissionStatus.Attempted;
+                            latestUpdatedAt = att.updatedAt;
+                            latestUrl = att.url;
+                            latestCode = att.code;
+                            latestLang = att.lang;
+                        }
+                    }
+
+                    return {
+                        id: att.id,
+                        status: att.status,
+                        updatedAt: att.updatedAt,
+                        url: att.url,
+                        code: att.code,
+                        lang: att.lang,
+                        points: points,
+                    };
+                });
+
+                totalScore += questionScore;
+
+                return {
+                    questionId: q.id,
+                    title: q.title,
+                    titleSlug: q.titleSlug,
+                    difficulty: q.difficulty,
+                    status: questionStatus,
+                    updatedAt: latestUpdatedAt,
+                    url: latestUrl,
+                    code: latestCode,
+                    lang: latestLang,
+                    attempts: formattedAttempts,
+                    score: questionScore,
+                };
+            });
+
+            return {
+                id: user.id,
+                username: user.username,
+                roomId: roomId,
+                updatedAt: roomUser.joinedAt,
+                submissions: questionSubmissions,
+                totalScore: totalScore,
+                acceptedCount: acceptedCount,
+                failedAttemptsCount: failedAttemptsCount,
+            };
+        });
+
         return res.json(response);
     } catch (error) {
         return next(error);
@@ -161,6 +248,7 @@ export async function createRoom(
                     questionFilterKind: filterKind,
                     questionFilterSelections: selections,
                     duration: roomSettings.duration,
+                    enableEnhancedResults: roomSettings.enableEnhancedResults ?? true,
                 },
             });
 

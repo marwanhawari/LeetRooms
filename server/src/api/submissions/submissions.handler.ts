@@ -26,6 +26,8 @@ export async function createSubmission(
                 submissionStatus,
                 questionTitleSlug,
                 url: submissionUrl,
+                code: submissionCode,
+                lang: submissionLang,
             } = submissionRequestBody;
 
             if (
@@ -58,60 +60,45 @@ export async function createSubmission(
                 );
             }
             let questionId = question.id;
-            let existingSubmission = await prisma.submission.findUnique({
-                where: {
-                    userId_questionId_roomId: {
-                        userId: userId,
-                        questionId: questionId,
-                        roomId: roomId,
-                    },
-                },
-            });
-            if (existingSubmission?.status == SubmissionStatus.Accepted) {
-                return res.json(200);
-            }
 
-            await prisma.submission.upsert({
-                where: {
-                    userId_questionId_roomId: {
-                        userId: userId,
-                        questionId: questionId,
-                        roomId: roomId,
-                    },
-                },
-                update: {
-                    status: submissionStatus,
-                    url: submissionUrl,
-                },
-                create: {
+            await prisma.submission.create({
+                data: {
                     userId: userId,
                     roomId: roomId,
                     questionId: questionId,
                     status: submissionStatus,
                     url: submissionUrl,
+                    code: submissionCode,
+                    lang: submissionLang,
                 },
             });
+
+            // Notify all room members to refresh the scorecard
+            io.to(roomId).emit("submission-update");
 
             if (submissionStatus !== SubmissionStatus.Accepted) {
                 return res.json(200);
             }
 
             let response: PlayerWithSubmissions[] =
-                await prisma.$queryRaw`SELECT u.id, u.username, u."updatedAt", json_agg(json_build_object(
+                await prisma.$queryRaw`SELECT u.id, u.username, ru."joinedAt" as "updatedAt", json_agg(json_build_object(
                 'questionId', q.id,
                 'title', q.title,
                 'titleSlug', q."titleSlug",
                 'difficulty', q.difficulty,
                 'status', s.status,
                 'updatedAt', s."updatedAt",
-                'url', s.url
-            ))  as submissions
+                'url', s.url,
+                'code', s.code,
+                'lang', s.lang
+            ) ORDER BY q.id) as submissions
             FROM "User" u
-            LEFT JOIN "RoomQuestion" rq ON u."roomId" = rq."roomId"
+            JOIN "RoomUser" ru ON u.id = ru."userId" AND ru."roomId" = ${roomId}
+            LEFT JOIN "RoomQuestion" rq ON rq."roomId" = ${roomId}
             LEFT JOIN "Question" q ON rq."questionId" = q.id
-            LEFT JOIN "Submission" s ON s."questionId" = rq."questionId" AND s."roomId" = rq."roomId" AND s."userId" = u.id
-            WHERE rq."roomId" = ${roomId} AND u.id = ${userId}
-            GROUP BY u.id;`;
+            LEFT JOIN "Submission" s ON s."questionId" = rq."questionId" AND s."roomId" = ${roomId} AND s."userId" = u.id
+            WHERE u.id = ${userId}
+            GROUP BY u.id, ru."joinedAt";`;
 
             let allAccepted = response.every((player) => {
                 return player.submissions.every((submission) => {
@@ -161,26 +148,15 @@ function sendCompletedRoomMessage(
     io.to(room.roomId).emit("chat-message", completedRoomMessage);
 }
 
-function calculateTimeDifference(playerEnteredAt: Date, submittedAt: Date) {
+function calculateTimeDifference(playerEnteredAt: Date | string, submittedAt: Date | string) {
     const dateConvertedSubmissionTime = new Date(submittedAt);
+    const dateConvertedPlayerEnteredAt = new Date(playerEnteredAt);
 
-    let dateConvertedPlayerEnteredAt = new Date(playerEnteredAt);
-    const userTimezoneOffset =
-        dateConvertedPlayerEnteredAt.getTimezoneOffset() * 60000;
-    dateConvertedPlayerEnteredAt = new Date(
-        dateConvertedPlayerEnteredAt.getTime() +
-            userTimezoneOffset * Math.sign(userTimezoneOffset)
-    );
-
-    const timeDifference =
-        dateConvertedSubmissionTime.getTime() -
-        dateConvertedPlayerEnteredAt.getTime();
-
-    return timeDifference;
+    return dateConvertedSubmissionTime.getTime() - dateConvertedPlayerEnteredAt.getTime();
 }
 
 function getSubmissionTime(
-    playerEnteredAt: Date,
+    playerEnteredAt: Date | string,
     submission: PlayerSubmission
 ) {
     const submissionTime = submission.updatedAt;
@@ -189,20 +165,19 @@ function getSubmissionTime(
     }
 
     const solvedTime = calculateTimeDifference(playerEnteredAt, submissionTime);
+    if (solvedTime < 0) return "0s";
 
     const seconds = Math.floor((solvedTime / 1000) % 60);
     const minutes = Math.floor((solvedTime / (1000 * 60)) % 60);
-    const hours = Math.floor((solvedTime / (1000 * 60 * 60)) % 24);
+    const hours = Math.floor(solvedTime / (1000 * 60 * 60));
 
     let result = "";
-    if (seconds) {
-        result += `${seconds}s`;
+    if (hours > 0) {
+        result += `${hours}h `;
     }
-    if (minutes) {
-        result = `${minutes}m ${result}`;
+    if (minutes > 0 || hours > 0) {
+        result += `${minutes}m `;
     }
-    if (hours) {
-        result = `${hours}h ${result}`;
-    }
-    return result;
+    result += `${seconds}s`;
+    return result.trim();
 }

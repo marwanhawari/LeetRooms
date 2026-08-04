@@ -1,15 +1,23 @@
-app.{$BASE_URL} {
-    reverse_proxy localhost:5173
+{
+	skip_install_trust
 }
 
-api.{$BASE_URL} {
-    reverse_proxy localhost:5050
+app.leetrooms-ayush.com {
+	tls internal
+	reverse_proxy localhost:5173
 }
 
-www.{$BASE_URL} {
-	redir {$WEBSITE_URL}{uri}
+api.leetrooms-ayush.com {
+	tls internal
+	reverse_proxy localhost:5050
 }
 
-{$BASE_URL} {
-    reverse_proxy localhost:5155
+www.leetrooms-ayush.com {
+	tls internal
+	redir https://leetrooms-ayush.com{uri}
+}
+
+leetrooms-ayush.com {
+	tls internal
+	reverse_proxy localhost:5155
 }

@@ -37,6 +37,7 @@ import { exitRoomFunction } from "./rooms/rooms.handler";
 import { MessageInterface } from "../types/Message";
 import { httplog, logger } from "../logger";
 const app = express();
+const SERVER_URL = process.env.SERVER_URL || "http://localhost:5050";
 
 app.use(helmet());
 app.use(
@@ -82,7 +83,7 @@ passport.use(
         {
             clientID: process.env.GITHUB_CLIENT_ID || "placeholder",
             clientSecret: process.env.GITHUB_CLIENT_SECRET || "placeholder",
-            callbackURL: "/auth/github/callback",
+            callbackURL: `${SERVER_URL}/auth/github/callback`,
         },
         async function (
             accessToken: string,
@@ -119,7 +120,7 @@ passport.use(
         {
             clientID: process.env.GOOGLE_CLIENT_ID || "placeholder",
             clientSecret: process.env.GOOGLE_CLIENT_SECRET || "placeholder",
-            callbackURL: "/auth/google/callback",
+            callbackURL: `${SERVER_URL}/auth/google/callback`,
             scope: ["profile"],
         },
         async function (
@@ -157,7 +158,7 @@ passport.use(
         {
             clientID: process.env.DISCORD_CLIENT_ID || "placeholder",
             clientSecret: process.env.DISCORD_CLIENT_SECRET || "placeholder",
-            callbackURL: "/auth/discord/callback",
+            callbackURL: `${SERVER_URL}/auth/discord/callback`,
             scope: "identify",
         },
         async function (
@@ -198,7 +199,7 @@ passport.use(
         {
             clientID: process.env.TWITCH_CLIENT_ID || "placeholder",
             clientSecret: process.env.TWITCH_CLIENT_SECRET || "placeholder",
-            callbackURL: "/auth/twitch/callback",
+            callbackURL: `${SERVER_URL}/auth/twitch/callback`,
             scope: [Scope.UserReadBroadcast],
         },
         async function (
