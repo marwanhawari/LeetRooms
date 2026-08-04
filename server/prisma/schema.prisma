@@ -36,6 +36,7 @@ model Room {
   questionFilterSelections String[]
   submissions              Submission[]
   duration                 Int?
+  enableEnhancedResults    Boolean        @default(false)
   RoomUser                 RoomUser[]
 }
 
@@ -80,8 +81,8 @@ model Submission {
   roomId     String
   status     SubmissionStatus
   url        String
-
-  @@unique([userId, questionId, roomId])
+  code       String?
+  lang       String?
 }
 
 enum Difficulty {

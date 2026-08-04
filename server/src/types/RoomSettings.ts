@@ -2,6 +2,7 @@ export interface RoomSettings {
     questionFilter: QuestionFilter;
     duration?: number | null;
     difficulty: RoomDifficulty;
+    enableEnhancedResults?: boolean;
 }
 
 export interface RoomDifficulty {
@@ -113,4 +114,5 @@ export const defaultRoomSettings: RoomSettings = {
         Medium: true,
         Hard: true,
     },
+    enableEnhancedResults: true,
 };

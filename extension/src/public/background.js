@@ -5,7 +5,7 @@ chrome.webRequest.onBeforeRequest.addListener(
             sendMessage(submissionId);
         }
     },
-    { urls: ["https://leetcode.com/submissions/detail/*/check/"] }
+    { urls: ["https://leetcode.com/*"] }
 );
 
 function parseSubmissionId(url) {
@@ -13,8 +13,7 @@ function parseSubmissionId(url) {
         return;
     }
 
-    const regex =
-        /https:\/\/leetcode\.com\/submissions\/detail\/(\d+)\/check\/$/;
+    const regex = /\/submissions\/(?:detail\/)?(\d+)/;
     const match = url.match(regex);
 
     if (!match) {

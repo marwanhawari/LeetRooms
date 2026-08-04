@@ -12,7 +12,7 @@ import { MessageInterface, ChatEvent } from "../types/Message";
 import Message from "./Message";
 import ExitRoomButton from "./buttons/ExitRoomButton";
 import { SERVER_URL } from "../config";
-import { useIsMutating } from "@tanstack/react-query";
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import PlayersButton from "./buttons/PlayersButton";
 import Timer from "./Timer";
 
@@ -25,6 +25,8 @@ interface SubmissionRequestBody {
     submissionStatus: SubmissionStatus;
     questionTitleSlug: string;
     url: string;
+    code?: string;
+    lang?: string;
 }
 
 let copyIconTimer: number;
@@ -52,6 +54,7 @@ export default function Room({
     duration: number | undefined | null;
 }) {
     const isLoadingGlobal = useIsMutating();
+    const queryClient = useQueryClient();
     let inputRef = useRef<HTMLInputElement>(null);
     let messagesRef = useRef<HTMLUListElement>(null);
     let [messages, setMessages] = useState<MessageInterface[]>([]);
@@ -130,12 +133,16 @@ export default function Room({
             socket.emit("keep-alive", "keep-alive-message-client");
         });
 
+        socket.on("submission-update", () => {
+            queryClient.invalidateQueries(["players"]);
+        });
+
         // Store the socket in a ref so we can reference it outside this useEffect
         socketRef.current = socket;
 
         async function handleClickSubmitCodeButton(event: MessageEvent) {
             if (
-                event.origin !== "https://leetcode.com" ||
+                !event.origin.includes("leetcode") ||
                 event.data?.extension !== "leetrooms" ||
                 event.data?.button !== "submit" ||
                 !event.data?.event ||
@@ -145,8 +152,8 @@ export default function Room({
                     event.data?.event !== "accepted") ||
                 (event.data?.currentProblem &&
                     !questions
-                        .map((question) => question.titleSlug)
-                        .includes(event.data.currentProblem))
+                        .map((question) => question.titleSlug.trim().toLowerCase())
+                        .includes(String(event.data.currentProblem).trim().toLowerCase()))
             ) {
                 return;
             }
@@ -211,6 +218,8 @@ export default function Room({
                 submissionStatus: submissionStatus,
                 questionTitleSlug: event.data.currentProblem,
                 url: event.data.submissionUrl,
+                code: event.data.code,
+                lang: event.data.lang,
             };
             let response = await fetch(`${SERVER_URL}/submissions/`, {
                 credentials: "include",

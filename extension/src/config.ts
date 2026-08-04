@@ -4,7 +4,7 @@ import googleIcon from "./assets/google.png";
 import discordIcon from "./assets/discord.svg";
 import twitchIcon from "./assets/twitch.svg";
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || "http://localhost:5050";
 
 const authProviders: AuthProvider[] = [
     {

@@ -222,8 +222,14 @@ export default function RoomSettingsButton() {
                                                     setRoomSettings
                                                 }
                                             />
-                                            <div className="mb-4 ml-2 mr-2 mt-2 flex flex-row items-center gap-3">
+                                            <div className="mb-4 ml-2 mr-2 mt-2 flex flex-row items-center gap-2">
                                                 <DurationSelector
+                                                    roomSettings={roomSettings}
+                                                    setRoomSettings={
+                                                        setRoomSettings
+                                                    }
+                                                />
+                                                <EnhancedResultsToggle
                                                     roomSettings={roomSettings}
                                                     setRoomSettings={
                                                         setRoomSettings
@@ -764,5 +770,32 @@ function DurationSelector({
                 </button>
             </div>
         </div>
+    );
+}
+
+function EnhancedResultsToggle({
+    roomSettings,
+    setRoomSettings,
+}: {
+    roomSettings: RoomSettings;
+    setRoomSettings: (roomSettings: RoomSettings) => void;
+}) {
+    const enabled = roomSettings.enableEnhancedResults ?? true;
+
+    return (
+        <label className="flex cursor-pointer flex-row items-center gap-2 rounded-lg bg-lc-fg-modal-light px-2.5 py-1.5 text-xs font-medium text-lc-text-light transition-all dark:bg-lc-fg-modal dark:text-white hover:bg-lc-fg-modal-hover-light dark:hover:bg-lc-fg-modal-hover">
+            <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(e) =>
+                    setRoomSettings({
+                        ...roomSettings,
+                        enableEnhancedResults: e.target.checked,
+                    })
+                }
+                className="h-3.5 w-3.5 rounded accent-emerald-500 cursor-pointer"
+            />
+            <span>Enhanced Results (+100/-5)</span>
+        </label>
     );
 }
