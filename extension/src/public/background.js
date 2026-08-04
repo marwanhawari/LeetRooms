@@ -25,10 +25,19 @@ function parseSubmissionId(url) {
 
 function sendMessage(submissionId) {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (tabs[0]) {
-            chrome.tabs.sendMessage(tabs[0].id, {
-                submissionId: submissionId,
-            });
+        if (tabs[0] && tabs[0].id) {
+            chrome.tabs.sendMessage(
+                tabs[0].id,
+                {
+                    submissionId: submissionId,
+                },
+                () => {
+                    if (chrome.runtime.lastError) {
+                        // Silently handle error when target tab is not listening
+                        void chrome.runtime.lastError;
+                    }
+                }
+            );
         }
     });
 }
