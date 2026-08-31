@@ -14,7 +14,7 @@ function parseSubmissionId(url) {
     }
 
     const regex =
-        /https:\/\/leetcode\.com\/submissions\/detail\/(\d+)\/check\/$/;
+        /https:\/\/leetcode\.com\/submissions\/detail\/(\d+)\/(?:v2\/)?check\/$/;
     const match = url.match(regex);
 
     if (!match) {
