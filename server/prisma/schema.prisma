@@ -36,7 +36,10 @@ model Room {
   questionFilterSelections String[]
   submissions              Submission[]
   duration                 Int?
+  isPublic                 Boolean        @default(false)
   RoomUser                 RoomUser[]
+
+  @@index([isPublic])
 }
 
 model RoomUser {

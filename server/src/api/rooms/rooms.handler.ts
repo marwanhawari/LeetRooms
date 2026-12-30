@@ -1,5 +1,9 @@
 import { Request, Response, NextFunction } from "express";
-import { RoomsPathParameter, PlayerWithSubmissions } from "./rooms.model";
+import {
+    RoomsPathParameter,
+    PlayerWithSubmissions,
+    DiscoverableRoom,
+} from "./rooms.model";
 import { Question, RoomQuestion } from "@prisma/client";
 import prisma from "../../index";
 import { nanoid } from "nanoid";
@@ -53,6 +57,36 @@ export async function getRoomPlayers(
     LEFT JOIN "Submission" s ON u."id" = s."userId" AND s."questionId" = q."id" AND s."roomId" = r."id"
     GROUP BY u."id", ru."joinedAt", u."roomId";`;
         return res.json(response);
+    } catch (error) {
+        return next(error);
+    }
+}
+
+const MAX_DISCOVERABLE_ROOMS = 50;
+
+// Lists public rooms that still have players and whose timer (if any) has not run out.
+export async function getDiscoverableRooms(
+    req: Request,
+    res: Response<DiscoverableRoom[]>,
+    next: NextFunction
+) {
+    try {
+        const rooms: DiscoverableRoom[] = await prisma.$queryRaw`SELECT
+            r."id" AS "roomId",
+            r."createdAt",
+            r."duration",
+            COUNT(u."id")::int AS "playerCount"
+        FROM "Room" r
+        JOIN "User" u ON u."roomId" = r."id"
+        WHERE r."isPublic" = true
+            AND (
+                r."duration" IS NULL
+                OR r."createdAt" + make_interval(mins => r."duration") > NOW()
+            )
+        GROUP BY r."id"
+        ORDER BY r."createdAt" DESC
+        LIMIT ${MAX_DISCOVERABLE_ROOMS};`;
+        return res.json(rooms);
     } catch (error) {
         return next(error);
     }
@@ -161,6 +195,7 @@ export async function createRoom(
                     questionFilterKind: filterKind,
                     questionFilterSelections: selections,
                     duration: roomSettings.duration,
+                    isPublic: roomSettings.isPublic === true,
                 },
             });
 

@@ -2,6 +2,7 @@ export interface RoomSettings {
     questionFilter: QuestionFilter;
     duration?: number | null;
     difficulty: RoomDifficulty;
+    isPublic?: boolean;
 }
 
 export interface RoomDifficulty {
@@ -108,6 +109,7 @@ export const defaultRoomSettings: RoomSettings = {
         questionSelections: [],
     },
     duration: null,
+    isPublic: false,
     difficulty: {
         Easy: true,
         Medium: true,
