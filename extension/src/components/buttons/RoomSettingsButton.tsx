@@ -229,6 +229,12 @@ export default function RoomSettingsButton() {
                                                         setRoomSettings
                                                     }
                                                 />
+                                                <PublicRoomToggle
+                                                    roomSettings={roomSettings}
+                                                    setRoomSettings={
+                                                        setRoomSettings
+                                                    }
+                                                />
                                                 <button
                                                     onClick={closeModal}
                                                     className="rounded-lg bg-lc-fg-modal-light px-3 py-1.5 text-sm font-medium text-lc-text-light transition-all hover:bg-lc-fg-modal-hover-light dark:bg-lc-fg-modal dark:text-white dark:hover:bg-lc-fg-modal-hover"
@@ -687,6 +693,42 @@ function TopicSelector({
                 </button>
             </fieldset>
         </Tab.Panel>
+    );
+}
+
+function PublicRoomToggle({
+    roomSettings,
+    setRoomSettings,
+}: {
+    roomSettings: RoomSettings;
+    setRoomSettings: (roomSettings: RoomSettings) => void;
+}) {
+    const isPublic = roomSettings.isPublic === true;
+    return (
+        <>
+            <button
+                id="public-room-toggle"
+                role="switch"
+                aria-checked={isPublic}
+                data-tooltip-id="public-room-tooltip"
+                data-tooltip-content={
+                    isPublic
+                        ? "Anyone can find and join this room from Discover rooms"
+                        : "Only people with the room code can join"
+                }
+                onClick={() =>
+                    setRoomSettings({ ...roomSettings, isPublic: !isPublic })
+                }
+                className={`${
+                    isPublic
+                        ? "bg-lc-green-button text-white hover:bg-lc-green-button-hover-light dark:hover:bg-lc-green-button-hover"
+                        : "bg-lc-fg-modal-light text-lc-text-light hover:bg-lc-fg-modal-hover-light dark:bg-lc-fg-modal dark:text-white dark:hover:bg-lc-fg-modal-hover"
+                } rounded-lg px-3 py-1.5 text-sm font-medium transition-all`}
+            >
+                {isPublic ? "Public" : "Private"}
+            </button>
+            <Tooltip id="public-room-tooltip" className="z-10 max-w-52" />
+        </>
     );
 }
 

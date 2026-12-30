@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { SyntheticEvent, useRef } from "react";
 
-async function joinRoomById(roomId: string) {
+export async function joinRoomById(roomId: string) {
     let response = await fetch(`${SERVER_URL}/rooms/${roomId}`, {
         credentials: "include",
         method: "POST",

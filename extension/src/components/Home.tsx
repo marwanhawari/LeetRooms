@@ -4,6 +4,7 @@ import CreateRoomButton from "./buttons/CreateRoomButton";
 import { SessionResponse } from "../types/Session";
 import JoinRoomByIdButton from "./buttons/JoinRoomByIdButton";
 import RoomSettingsButton from "./buttons/RoomSettingsButton";
+import DiscoverRooms from "./DiscoverRooms";
 
 export default function Home({ session }: { session: SessionResponse }) {
     let { username, picture, room } = session;
@@ -50,6 +51,8 @@ export default function Home({ session }: { session: SessionResponse }) {
                         <div className="text-gray-500">- OR -</div>
                         <JoinRoomByIdButton />
                     </div>
+
+                    <DiscoverRooms />
                 </div>
             </div>
         );
