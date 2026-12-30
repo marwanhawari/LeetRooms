@@ -4,16 +4,18 @@ import CreateRoomButton from "./buttons/CreateRoomButton";
 import { SessionResponse } from "../types/Session";
 import JoinRoomByIdButton from "./buttons/JoinRoomByIdButton";
 import RoomSettingsButton from "./buttons/RoomSettingsButton";
+import DiscoverRooms from "./DiscoverRooms";
 
 export default function Home({ session }: { session: SessionResponse }) {
     let { username, picture, room } = session;
 
     if (room) {
-        let { roomId, questions, userColor, createdAt, duration } = room;
+        let { roomId, questions, userColor, createdAt, duration, name } = room;
         return (
             <Room
                 username={username}
                 roomId={roomId}
+                roomName={name}
                 questions={questions}
                 userColor={userColor}
                 createdAt={createdAt}
@@ -50,6 +52,8 @@ export default function Home({ session }: { session: SessionResponse }) {
                         <div className="text-gray-500">- OR -</div>
                         <JoinRoomByIdButton />
                     </div>
+
+                    <DiscoverRooms />
                 </div>
             </div>
         );

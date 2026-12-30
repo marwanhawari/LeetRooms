@@ -1,5 +1,9 @@
 import { Request, Response, NextFunction } from "express";
-import { RoomsPathParameter, PlayerWithSubmissions } from "./rooms.model";
+import {
+    RoomsPathParameter,
+    PlayerWithSubmissions,
+    DiscoverableRoom,
+} from "./rooms.model";
 import { Question, RoomQuestion } from "@prisma/client";
 import prisma from "../../index";
 import { nanoid } from "nanoid";
@@ -16,6 +20,7 @@ import {
     RoomDifficulty,
     RoomDifficultyNumberOfQuestions,
     RoomSettings,
+    normalizeRoomName,
 } from "../../types/RoomSettings";
 
 export async function getRoomPlayers(
@@ -58,6 +63,37 @@ export async function getRoomPlayers(
     }
 }
 
+const MAX_DISCOVERABLE_ROOMS = 50;
+
+// Lists public rooms that still have players and whose timer (if any) has not run out.
+export async function getDiscoverableRooms(
+    req: Request,
+    res: Response<DiscoverableRoom[]>,
+    next: NextFunction
+) {
+    try {
+        const rooms: DiscoverableRoom[] = await prisma.$queryRaw`SELECT
+            r."id" AS "roomId",
+            r."name",
+            r."createdAt",
+            r."duration",
+            COUNT(u."id")::int AS "playerCount"
+        FROM "Room" r
+        JOIN "User" u ON u."roomId" = r."id"
+        WHERE r."isPublic" = true
+            AND (
+                r."duration" IS NULL
+                OR r."createdAt" + make_interval(mins => r."duration") > NOW()
+            )
+        GROUP BY r."id"
+        ORDER BY r."createdAt" DESC
+        LIMIT ${MAX_DISCOVERABLE_ROOMS};`;
+        return res.json(rooms);
+    } catch (error) {
+        return next(error);
+    }
+}
+
 export async function createRoom(
     req: Request,
     res: Response,
@@ -65,6 +101,14 @@ export async function createRoom(
 ) {
     try {
         const ROOM_ID_LENGTH = 10;
+
+        let roomName: string | null;
+        try {
+            roomName = normalizeRoomName(req.body?.name);
+        } catch (error) {
+            res.status(400);
+            throw error;
+        }
 
         await prisma.$transaction(async (prisma) => {
             if (!req.user) {
@@ -161,6 +205,8 @@ export async function createRoom(
                     questionFilterKind: filterKind,
                     questionFilterSelections: selections,
                     duration: roomSettings.duration,
+                    isPublic: roomSettings.isPublic === true,
+                    name: roomName,
                 },
             });
 
@@ -205,6 +251,7 @@ export async function createRoom(
                 createdAt: newRoom.createdAt,
                 duration: newRoom.duration,
                 joinedAt,
+                name: newRoom.name,
             };
             await setUserRoomSession(req.user.id, roomSession);
             sendJoinRoomMessage(req.user.username, roomSession);
@@ -291,6 +338,7 @@ export async function joinRoomById(
                 createdAt: room.createdAt,
                 duration: room.duration,
                 joinedAt: joinedAt,
+                name: room.name,
             };
             await setUserRoomSession(req.user.id, roomSession);
             sendJoinRoomMessage(req.user.username, roomSession);

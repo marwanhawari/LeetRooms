@@ -2,6 +2,39 @@ export interface RoomSettings {
     questionFilter: QuestionFilter;
     duration?: number | null;
     difficulty: RoomDifficulty;
+    isPublic?: boolean;
+    name?: string | null;
+}
+
+export const ROOM_NAME_MAX_LENGTH = 32;
+// Letters and digits in any language, spaces, and - _ ' ! .
+const ROOM_NAME_PATTERN = /^[\p{L}\p{N} _'!.-]+$/u;
+
+export class InvalidRoomNameError extends Error {}
+
+// Returns the cleaned name, null for no name, or throws InvalidRoomNameError.
+export function normalizeRoomName(name: unknown): string | null {
+    if (name === undefined || name === null) {
+        return null;
+    }
+    if (typeof name !== "string") {
+        throw new InvalidRoomNameError("Room name must be text");
+    }
+    const cleaned = name.trim().replace(/\s+/g, " ");
+    if (cleaned === "") {
+        return null;
+    }
+    if ([...cleaned].length > ROOM_NAME_MAX_LENGTH) {
+        throw new InvalidRoomNameError(
+            `Room name must be at most ${ROOM_NAME_MAX_LENGTH} characters`
+        );
+    }
+    if (!ROOM_NAME_PATTERN.test(cleaned)) {
+        throw new InvalidRoomNameError(
+            "Room name can only use letters, numbers, spaces and - _ ' ! ."
+        );
+    }
+    return cleaned;
 }
 
 export interface RoomDifficulty {
@@ -108,6 +141,7 @@ export const defaultRoomSettings: RoomSettings = {
         questionSelections: [],
     },
     duration: null,
+    isPublic: false,
     difficulty: {
         Easy: true,
         Medium: true,

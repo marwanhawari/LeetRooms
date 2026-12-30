@@ -36,7 +36,11 @@ model Room {
   questionFilterSelections String[]
   submissions              Submission[]
   duration                 Int?
+  isPublic                 Boolean        @default(false)
+  name                     String?        @db.VarChar(32)
   RoomUser                 RoomUser[]
+
+  @@index([isPublic])
 }
 
 model RoomUser {

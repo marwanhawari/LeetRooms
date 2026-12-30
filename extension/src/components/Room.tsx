@@ -39,6 +39,7 @@ function kebabToTitle(string: string): string {
 export default function Room({
     username,
     roomId,
+    roomName,
     questions,
     userColor,
     createdAt,
@@ -46,6 +47,7 @@ export default function Room({
 }: {
     username: string;
     roomId: string;
+    roomName?: string | null;
     questions: QuestionInterface[];
     userColor: string;
     createdAt: Date;
@@ -255,7 +257,15 @@ export default function Room({
                     className="flex flex-row items-start justify-between"
                     id="first-line"
                 >
-                    <div className="flex flex-col gap-y-1 text-gray-400">
+                    <div className="flex min-w-0 flex-col gap-y-1 text-gray-400">
+                        {roomName && (
+                            <div
+                                id="room-name-display"
+                                className="truncate text-base font-semibold text-lc-text-light dark:text-white"
+                            >
+                                {roomName}
+                            </div>
+                        )}
                         <div className="text-xs font-medium">Room code:</div>
 
                         <div

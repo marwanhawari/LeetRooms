@@ -7,6 +7,7 @@ export interface RoomSession {
     createdAt: Date;
     duration?: number | null;
     joinedAt: Date;
+    name?: string | null;
 }
 
 export interface SessionResponse {
