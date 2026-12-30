@@ -10,11 +10,12 @@ export default function Home({ session }: { session: SessionResponse }) {
     let { username, picture, room } = session;
 
     if (room) {
-        let { roomId, questions, userColor, createdAt, duration } = room;
+        let { roomId, questions, userColor, createdAt, duration, name } = room;
         return (
             <Room
                 username={username}
                 roomId={roomId}
+                roomName={name}
                 questions={questions}
                 userColor={userColor}
                 createdAt={createdAt}

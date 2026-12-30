@@ -157,9 +157,20 @@ export default function DiscoverRooms() {
                         className="flex flex-row items-center justify-between gap-x-2 rounded-lg border border-transparent bg-lc-fg-light py-1 pl-3 pr-1 text-lc-text-light hover:border-blue-500 dark:bg-lc-fg dark:text-white"
                     >
                         <div className="flex min-w-0 flex-row items-center gap-x-3">
-                            <span className="truncate font-mono">
-                                {room.roomId}
-                            </span>
+                            {room.name ? (
+                                <span className="flex min-w-0 flex-col">
+                                    <span className="room-name truncate font-semibold">
+                                        {room.name}
+                                    </span>
+                                    <span className="truncate font-mono text-xs text-gray-500">
+                                        {room.roomId}
+                                    </span>
+                                </span>
+                            ) : (
+                                <span className="truncate font-mono">
+                                    {room.roomId}
+                                </span>
+                            )}
                             <span className="flex flex-row items-center gap-x-1 text-xs text-gray-500">
                                 <PlayerIcon />
                                 {room.playerCount}

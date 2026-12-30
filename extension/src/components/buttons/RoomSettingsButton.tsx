@@ -19,6 +19,8 @@ import {
     QuestionFilterKind,
     topics,
     defaultRoomSettings,
+    getRoomNameError,
+    ROOM_NAME_MAX_LENGTH,
 } from "../../types/RoomSettings";
 import { Difficulty, Question } from "../../types/Question";
 import { useQuery } from "@tanstack/react-query";
@@ -126,6 +128,9 @@ export default function RoomSettingsButton() {
     }
 
     function isValidSettings() {
+        if (getRoomNameError(roomSettings?.name)) {
+            return false;
+        }
         switch (roomSettings?.questionFilter?.kind) {
             case QuestionFilterKind.Topics:
                 return (
@@ -194,8 +199,8 @@ export default function RoomSettingsButton() {
                                 <Dialog.Panel
                                     className={
                                         isFetching
-                                            ? `flex h-[525px] w-full max-w-md transform items-center justify-center overflow-hidden rounded-2xl bg-lc-fg-light shadow-xl transition-all dark:bg-lc-fg`
-                                            : `flex h-[525px] w-full max-w-md transform overflow-hidden rounded-2xl bg-lc-fg-light shadow-xl transition-all dark:bg-lc-fg`
+                                            ? `flex h-[585px] w-full max-w-md transform items-center justify-center overflow-hidden rounded-2xl bg-lc-fg-light shadow-xl transition-all dark:bg-lc-fg`
+                                            : `flex h-[585px] w-full max-w-md transform overflow-hidden rounded-2xl bg-lc-fg-light shadow-xl transition-all dark:bg-lc-fg`
                                     }
                                 >
                                     {isFetching ? (
@@ -217,6 +222,12 @@ export default function RoomSettingsButton() {
                                             </div>
                                             <SettingsTabs
                                                 questions={questions}
+                                                roomSettings={roomSettings}
+                                                setRoomSettings={
+                                                    setRoomSettings
+                                                }
+                                            />
+                                            <RoomNameInput
                                                 roomSettings={roomSettings}
                                                 setRoomSettings={
                                                     setRoomSettings
@@ -693,6 +704,54 @@ function TopicSelector({
                 </button>
             </fieldset>
         </Tab.Panel>
+    );
+}
+
+function RoomNameInput({
+    roomSettings,
+    setRoomSettings,
+}: {
+    roomSettings: RoomSettings;
+    setRoomSettings: (roomSettings: RoomSettings) => void;
+}) {
+    const error = getRoomNameError(roomSettings.name);
+    return (
+        <div className="mx-2 mt-2 flex flex-col gap-y-1">
+            <div
+                className={`flex flex-row items-center rounded-lg border bg-lc-fg-modal-light px-3 py-1.5 text-sm text-lc-text-light dark:bg-lc-fg-modal dark:text-white ${
+                    error
+                        ? "border-red-500"
+                        : "border-transparent focus-within:border-blue-500"
+                }`}
+            >
+                <input
+                    id="room-name-input"
+                    aria-label="Room name"
+                    aria-invalid={!!error}
+                    className="w-full bg-transparent outline-none placeholder:text-gray-500"
+                    type="text"
+                    placeholder="Room name (optional), e.g. CoolRoom"
+                    maxLength={ROOM_NAME_MAX_LENGTH * 2}
+                    spellCheck="false"
+                    autoComplete="off"
+                    value={roomSettings.name ?? ""}
+                    onChange={(event) =>
+                        setRoomSettings({
+                            ...roomSettings,
+                            name: event.target.value,
+                        })
+                    }
+                />
+            </div>
+            {/* Fixed-height line so an error never pushes the buttons out of the modal */}
+            <div className="h-4 truncate text-xs leading-4">
+                {error && (
+                    <span id="room-name-error" className="text-red-500">
+                        {error}
+                    </span>
+                )}
+            </div>
+        </div>
     );
 }
 

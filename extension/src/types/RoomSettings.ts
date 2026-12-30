@@ -3,6 +3,24 @@ export interface RoomSettings {
     duration?: number | null;
     difficulty: RoomDifficulty;
     isPublic?: boolean;
+    name?: string | null;
+}
+
+// Keep in sync with server/src/types/RoomSettings.ts
+export const ROOM_NAME_MAX_LENGTH = 32;
+const ROOM_NAME_PATTERN = /^[\p{L}\p{N} _'!.-]+$/u;
+
+// Returns an error message for a bad room name, or null if it is fine (blank is fine).
+export function getRoomNameError(name?: string | null): string | null {
+    const cleaned = (name ?? "").trim().replace(/\s+/g, " ");
+    if (cleaned === "") return null;
+    if ([...cleaned].length > ROOM_NAME_MAX_LENGTH) {
+        return `At most ${ROOM_NAME_MAX_LENGTH} characters`;
+    }
+    if (!ROOM_NAME_PATTERN.test(cleaned)) {
+        return "Only letters, numbers, spaces and - _ ' ! .";
+    }
+    return null;
 }
 
 export interface RoomDifficulty {
