@@ -25,6 +25,7 @@ export interface PlayerWithSubmissions extends Player {
 
 export interface DiscoverableRoom {
     roomId: string;
+    name: string | null;
     playerCount: number;
     createdAt: Date;
     duration: number | null;

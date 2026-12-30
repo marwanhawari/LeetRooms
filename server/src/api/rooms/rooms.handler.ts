@@ -20,6 +20,7 @@ import {
     RoomDifficulty,
     RoomDifficultyNumberOfQuestions,
     RoomSettings,
+    normalizeRoomName,
 } from "../../types/RoomSettings";
 
 export async function getRoomPlayers(
@@ -73,6 +74,7 @@ export async function getDiscoverableRooms(
     try {
         const rooms: DiscoverableRoom[] = await prisma.$queryRaw`SELECT
             r."id" AS "roomId",
+            r."name",
             r."createdAt",
             r."duration",
             COUNT(u."id")::int AS "playerCount"
@@ -99,6 +101,14 @@ export async function createRoom(
 ) {
     try {
         const ROOM_ID_LENGTH = 10;
+
+        let roomName: string | null;
+        try {
+            roomName = normalizeRoomName(req.body?.name);
+        } catch (error) {
+            res.status(400);
+            throw error;
+        }
 
         await prisma.$transaction(async (prisma) => {
             if (!req.user) {
@@ -196,6 +206,7 @@ export async function createRoom(
                     questionFilterSelections: selections,
                     duration: roomSettings.duration,
                     isPublic: roomSettings.isPublic === true,
+                    name: roomName,
                 },
             });
 
@@ -240,6 +251,7 @@ export async function createRoom(
                 createdAt: newRoom.createdAt,
                 duration: newRoom.duration,
                 joinedAt,
+                name: newRoom.name,
             };
             await setUserRoomSession(req.user.id, roomSession);
             sendJoinRoomMessage(req.user.username, roomSession);
@@ -326,6 +338,7 @@ export async function joinRoomById(
                 createdAt: room.createdAt,
                 duration: room.duration,
                 joinedAt: joinedAt,
+                name: room.name,
             };
             await setUserRoomSession(req.user.id, roomSession);
             sendJoinRoomMessage(req.user.username, roomSession);
